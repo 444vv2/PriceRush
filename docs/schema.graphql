@@ -1,0 +1,116 @@
+"""
+PricePulse Lviv — GraphQL API contract
+Auth (register/login/refresh) винесений у окремий REST-контракт: api_contract.yaml.
+Все інше — тут. Mutation/Subscription вимагають Authorization: Bearer <accessToken>.
+"""
+scalar DateTime
+scalar Decimal
+
+enum StoreChain {
+  SILPO
+  ATB
+  AUCHAN
+  METRO
+  NOVUS
+  RUKAVYCHKA
+  GLOVO
+}
+
+enum PriceChangeType {
+  UPDATED
+  DROPPED
+  RESTORED
+}
+
+type Store {
+  id: ID!
+  name: String!
+  chain: StoreChain!
+  city: String!
+  address: String
+}
+
+type Product {
+  id: ID!
+  name: String!
+  brand: String
+  category: String
+  imageUrl: String
+  barcode: String
+  "Актуальна ціна в кожній мережі, де товар знайдено"
+  prices: [Price!]!
+  "Найнижча поточна ціна серед усіх магазинів"
+  lowestPrice: Price
+  "Історія ціни за період (для графіка)"
+  priceHistory(storeId: ID, from: DateTime, to: DateTime): [Price!]!
+}
+
+type Price {
+  id: ID!
+  store: Store!
+  product: Product!
+  price: Decimal!
+  oldPrice: Decimal
+  discountPercent: Decimal
+  isPromo: Boolean!
+  cardRestricted: Boolean!
+  collectedAt: DateTime!
+}
+
+type DiscountPage {
+  items: [Price!]!
+  total: Int!
+}
+
+type PriceAlert {
+  id: ID!
+  product: Product!
+  targetPrice: Decimal
+  notifyOnAnyDrop: Boolean!
+  createdAt: DateTime!
+}
+
+type TelegramLinkResult {
+  "Посилання виду https://t.me/PricePulseBot?start={linkToken}"
+  link: String!
+  expiresAt: DateTime!
+}
+
+type Query {
+  "Пошук товару за назвою (нечіткий пошук через pg_trgm)"
+  searchProducts(query: String!, limit: Int = 20): [Product!]!
+
+  product(id: ID!): Product
+
+  "Порівняння ціни одного товару в усіх магазинах, де він знайдений"
+  priceComparison(productId: ID!): [Price!]!
+
+  "Усі поточні знижки конкретного супермаркету"
+  storeDiscounts(storeId: ID!, page: Int = 1, limit: Int = 20): DiscountPage!
+
+  stores(chain: StoreChain, city: String = "Львів"): [Store!]!
+
+  "Алерти поточного користувача"
+  myAlerts: [PriceAlert!]!
+}
+
+type Mutation {
+  createPriceAlert(
+    productId: ID!
+    targetPrice: Decimal
+    notifyOnAnyDrop: Boolean = true
+  ): PriceAlert!
+
+  deletePriceAlert(id: ID!): Boolean!
+
+  "Генерує одноразове посилання для прив'язки Telegram-бота (TTL 10 хв)"
+  linkTelegram: TelegramLinkResult!
+}
+
+type Subscription {
+  "Live-оновлення ціни конкретного товару"
+  priceUpdated(productId: ID!): Price!
+
+  "Нова знижка з'явилась у конкретному магазині"
+  storeDiscountAdded(storeId: ID!): Price!
+}

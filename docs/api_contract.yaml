@@ -1,0 +1,130 @@
+openapi: 3.0.3
+info:
+  title: PricePulse Lviv — Auth API
+  version: 0.1.0
+  description: >
+    REST-контракт для автентифікації. Решта публічного API (продукти, ціни, магазини,
+    алерти, subscriptions) — GraphQL, див. schema.graphql. Auth залишений на REST
+    свідомо: простіше працювати з refresh-токеном у httpOnly cookie.
+
+servers:
+  - url: http://localhost:3001
+
+tags:
+  - name: Auth
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Реєстрація нового користувача
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        '201':
+          description: Користувача створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          description: Email вже зареєстрований
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Логін і отримання пари токенів
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Успішний логін
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Невірний email або пароль
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Оновлення access token через refresh token
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Новий access token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+
+  /auth/telegram/webhook:
+    post:
+      tags: [Auth]
+      summary: >
+        Webhook для Telegram-бота (обробляється сервісом notifier, не api).
+        Приймає /start {linkToken}, читає telegram:link:{token} з Redis,
+        зберігає chatId у User.telegramChatId.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Стандартний Update-об'єкт Telegram Bot API
+      responses:
+        '200':
+          description: OK
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Використовується для всіх GraphQL-запитів (schema.graphql)
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+
+  schemas:
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
