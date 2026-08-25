@@ -6,8 +6,6 @@
 GraphQL API, ETL-пайплайном нормалізації різнорідних даних та розподіленою архітектурою
 збору даних із десятків зовнішніх джерел.
 
-> Назва робоча — заміни на свою, якщо хочеш.
-
 ## Стек
 
 **Frontend:** Next.js, TypeScript, Apollo Client, TailwindCSS, Recharts
@@ -43,7 +41,7 @@ GraphQL API, ETL-пайплайном нормалізації різнорід�
 ## План розробки
 
 - [x] **Фаза 0 — Архітектура**: монорепо, docker-compose, CI skeleton, ARCHITECTURE.md, GraphQL/REST контракти
-- [ ] **Фаза 1 — Auth + базова GraphQL-схема**: Google/GitHub OAuth (Passport) → власний JWT, `Store`/`Product`/`Price` типи, seed магазинів Львова
+- [x] **Фаза 1 — Auth + базова GraphQL-схема**: Google/GitHub OAuth (Passport) → власний JWT, `Store`/`Product`/`Price` типи, seed магазинів Львова
 - [ ] **Фаза 2 — Перший collector**: інтеграція з `stores-api.zakaz.ua` (Ашан/Metro/Novus), запис у Postgres напряму (без Kafka) для перевірки гіпотези
 - [ ] **Фаза 3 — Kafka pipeline**: `collect-requests` → collector → `raw-prices` → normalizer (pg_trgm matching) → `price-events`
 - [ ] **Фаза 4 — Ще collectors**: Сільпо (GraphQL + Playwright для токена), АТБ, Рукавичка
