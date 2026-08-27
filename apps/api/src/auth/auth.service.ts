@@ -3,8 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
-import * as schema from '../db/schema';
-import { users, oauthAccounts } from '../db/schema';
+import * as schema from '../../../../packages/shared-types/schema';
+import { users, oauthAccounts } from '../../../../packages/shared-types/schema';
 import type { OAuthProfile } from './strategies/google.strategy';
 
 @Injectable()

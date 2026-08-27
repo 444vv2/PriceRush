@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import * as schema from './schema';
-import { stores, products, prices } from './schema';
+import * as schema from '@pricerush/shared-types';
+import { stores, products, prices } from '@pricerush/shared-types';
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool, { schema });
@@ -14,6 +14,7 @@ const lvivStores: (typeof stores.$inferInsert)[] = [
     city: 'Львів',
     address: 'вул. Личаківська, 27',
     externalStoreId: 'silpo-lychakivska-27',
+    retailerId: 'silpo', // ще не реалізований адаптер
   },
   {
     name: 'Сільпо на Зеленій',
@@ -21,6 +22,7 @@ const lvivStores: (typeof stores.$inferInsert)[] = [
     city: 'Львів',
     address: 'вул. Зелена, 88',
     externalStoreId: 'silpo-zelena-88',
+    retailerId: 'silpo',
   },
   {
     name: 'АТБ на Городоцькій',
@@ -28,6 +30,7 @@ const lvivStores: (typeof stores.$inferInsert)[] = [
     city: 'Львів',
     address: 'вул. Городоцька, 172',
     externalStoreId: 'atb-gorodotska-172',
+    retailerId: 'atb', // ще не реалізований адаптер
   },
   {
     name: 'АТБ на Стрийській',
@@ -35,27 +38,31 @@ const lvivStores: (typeof stores.$inferInsert)[] = [
     city: 'Львів',
     address: 'вул. Стрийська, 45',
     externalStoreId: 'atb-stryiska-45',
+    retailerId: 'atb',
   },
   {
-    name: 'Ашан Сихів',
+    name: 'Ашан Львів DRIVE',
     chain: 'AUCHAN',
     city: 'Львів',
-    address: 'просп. Червоної Калини, 96',
-    externalStoreId: 'auchan-syhiv-96',
+    address: 'вул. Стрийська, 30 (Сокільники)',
+    externalStoreId: '48246409',
+    retailerId: 'zakaz', // реально працює через ZakazAdapter
   },
   {
-    name: 'Metro Cash & Carry Львів',
+    name: 'Metro Львів DRIVE',
     chain: 'METRO',
     city: 'Львів',
-    address: 'вул. Пасічна, 128',
-    externalStoreId: 'metro-pasichna-128',
+    address: 'вул. Дж. Вашингтона, 8',
+    externalStoreId: '48215637',
+    retailerId: 'zakaz',
   },
   {
-    name: 'Novus на Шевченка',
+    name: 'Novus Львів',
     chain: 'NOVUS',
     city: 'Львів',
-    address: 'вул. Шевченка, 313',
-    externalStoreId: 'novus-shevchenka-313',
+    address: 'вул. Зелена, 147',
+    externalStoreId: '482010201',
+    retailerId: 'zakaz',
   },
   {
     name: 'Рукавичка на Кульпарківській',
@@ -63,11 +70,12 @@ const lvivStores: (typeof stores.$inferInsert)[] = [
     city: 'Львів',
     address: 'вул. Кульпарківська, 95',
     externalStoreId: 'rukavychka-kulparkivska-95',
+    retailerId: 'rukavychka',
   },
 ];
 
 // Ключ — умовний "код" товару лише для зв'язку з масивом цін нижче,
-// в самій таблиці products такого поля нема (це не externalStoreId-аналог).
+// в самій таблиці products такого поля нема.
 const lvivProducts = {
   cola: {
     canonicalName: 'Кока-Кола 0.5л',
@@ -164,27 +172,23 @@ const lvivPrices: PriceSeed[] = [
   { storeExternalId: 'atb-stryiska-45', product: 'milk', price: '40.50' },
 
   {
-    storeExternalId: 'auchan-syhiv-96',
+    storeExternalId: '48246409',
     product: 'cola',
     price: '28.90',
     oldPrice: '33.90',
     isPromo: true,
     cardRestricted: true,
   },
-  { storeExternalId: 'auchan-syhiv-96', product: 'milk', price: '38.90' },
-  { storeExternalId: 'auchan-syhiv-96', product: 'eggs', price: '59.90' },
+  { storeExternalId: '48246409', product: 'milk', price: '38.90' },
+  { storeExternalId: '48246409', product: 'eggs', price: '59.90' },
 
-  { storeExternalId: 'metro-pasichna-128', product: 'bread', price: '23.90' },
-  { storeExternalId: 'metro-pasichna-128', product: 'eggs', price: '64.90' },
-  { storeExternalId: 'metro-pasichna-128', product: 'cheese', price: '269.90' },
+  { storeExternalId: '48215637', product: 'bread', price: '23.90' },
+  { storeExternalId: '48215637', product: 'eggs', price: '64.90' },
+  { storeExternalId: '48215637', product: 'cheese', price: '269.90' },
 
-  { storeExternalId: 'novus-shevchenka-313', product: 'cola', price: '33.90' },
-  { storeExternalId: 'novus-shevchenka-313', product: 'milk', price: '41.90' },
-  {
-    storeExternalId: 'novus-shevchenka-313',
-    product: 'cheese',
-    price: '294.90',
-  },
+  { storeExternalId: '482010201', product: 'cola', price: '33.90' },
+  { storeExternalId: '482010201', product: 'milk', price: '41.90' },
+  { storeExternalId: '482010201', product: 'cheese', price: '294.90' },
 
   {
     storeExternalId: 'rukavychka-kulparkivska-95',
@@ -213,8 +217,6 @@ function discountPercentOf(
 }
 
 async function main() {
-  // Порядок видалення важливий через foreign keys: спершу залежні таблиці,
-  // потім батьківські.
   await db.delete(prices);
   await db.delete(products);
   await db.delete(stores);

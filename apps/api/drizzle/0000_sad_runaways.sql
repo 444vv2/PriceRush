@@ -72,4 +72,5 @@ ALTER TABLE "prices" ADD CONSTRAINT "prices_product_id_products_id_fk" FOREIGN K
 ALTER TABLE "prices" ADD CONSTRAINT "prices_store_id_stores_id_fk" FOREIGN KEY ("store_id") REFERENCES "public"."stores"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_aliases" ADD CONSTRAINT "product_aliases_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "price_product_store_time_idx" ON "prices" USING btree ("product_id","store_id","collected_at");--> statement-breakpoint
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX "product_name_trgm_idx" ON "products" USING gin ("canonical_name" gin_trgm_ops);

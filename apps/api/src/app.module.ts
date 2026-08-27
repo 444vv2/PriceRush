@@ -5,6 +5,7 @@ import { StoresModule } from './stores/stores.module';
 import { ProductsModule } from './products/products.module';
 import { PricesModule } from './prices/prices.module';
 import { AuthModule } from './auth/auth.module';
+import { SchedulerModule } from './scheduler/scheduler.module';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { GraphQLModule } from '@nestjs/graphql';
 import { join } from 'path';
@@ -22,6 +23,7 @@ import { join } from 'path';
     ProductsModule,
     PricesModule,
     AuthModule,
+    SchedulerModule,
   ],
 })
 export class AppModule {}
