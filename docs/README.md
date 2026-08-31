@@ -44,7 +44,7 @@ GraphQL API, ETL-пайплайном нормалізації різнорід�
 - [x] **Фаза 1 — Auth + базова GraphQL-схема**: Google/GitHub OAuth (Passport) → власний JWT, `Store`/`Product`/`Price` типи, seed магазинів Львова
 - [x] **Фаза 2 — Перший collector**: інтеграція з `stores-api.zakaz.ua` (Ашан/Metro/Novus), запис у Postgres напряму (без Kafka)
 - [x] **Фаза 3 — Kafka pipeline**: `collect-requests` → collector → `raw-prices` → normalizer (pg_trgm matching) → `price-events`
-- [ ] **Фаза 4 — Ще collectors**: Сільпо (GraphQL + Playwright для токена), АТБ, Рукавичка
+- [x] **Фаза 4 — Ще collectors**: Сільпо, АТБ, Рукавичка
 - [ ] **Фаза 5 — Realtime**: GraphQL Subscriptions, сторінка порівняння цін, стрічка знижок магазину
 - [ ] **Фаза 6 — Price Alerts**: підписка на продукт/цільову ціну, Notifier у Telegram
 - [ ] **Фаза 7 — Тести, деплой**: unit/e2e тести, CI/CD, продакшн
@@ -56,7 +56,6 @@ REST-контракт (Auth): [`api_contract.yaml`](api_contract.yaml)
 ## Локальний запуск
 
 ```bash
-# 1. Інфраструктура (Postgres, Redis, Kafka, Zookeeper)
 docker compose up -d postgres redis kafka zookeeper
 
 # 2. Backend

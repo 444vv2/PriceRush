@@ -22,7 +22,7 @@ async function main(): Promise<void> {
 
       try {
         await processRawPrice(raw);
-        console.log(`Processed ${raw.rawName} (${raw.storeExternalId})`);
+        console.log(`Processed ${raw.rawName} (${raw.storeChain})`);
       } catch (err) {
         console.error(`Processing error for "${raw.rawName}":`, err);
         throw err;

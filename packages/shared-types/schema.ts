@@ -38,10 +38,9 @@ export const oauthAccounts = pgTable(
 export const stores = pgTable("stores", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  chain: text("chain").notNull(),
+  chain: text("chain").notNull().unique(),
   city: text("city").notNull().default("Львів"),
   address: text("address"),
-  externalStoreId: text("external_store_id").notNull().unique(),
   retailerId: text("retailer_id").notNull(),
 });
 
@@ -54,6 +53,8 @@ export const products = pgTable(
     category: text("category"),
     barcode: text("barcode").unique(),
     imageUrl: text("image_url"),
+    weightGrams: numeric("weight_grams"),
+    normalizedKey: text("normalized_key"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
@@ -61,6 +62,7 @@ export const products = pgTable(
       "gin",
       sql`${t.canonicalName} gin_trgm_ops`,
     ),
+    normalizedKeyIdx: index("product_normalized_key_idx").on(t.normalizedKey),
   }),
 );
 
@@ -115,5 +117,11 @@ export const priceAlerts = pgTable("price_alerts", {
     .references(() => products.id),
   targetPrice: numeric("target_price"),
   notifyOnAnyDrop: boolean("notify_on_any_drop").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const brands = pgTable("brands", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
