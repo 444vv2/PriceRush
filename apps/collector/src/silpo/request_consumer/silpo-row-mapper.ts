@@ -1,0 +1,18 @@
+import type { RawPriceMessage } from '@pricerush/shared-types';
+import type { RawSilpoProduct } from './silpo.types';
+
+export function toRawPriceMessage(
+  item: RawSilpoProduct,
+  storeChain: string,
+): RawPriceMessage {
+  return {
+    storeChain,
+    rawName: item.weight ? `${item.title}, ${item.weight}` : item.title,
+    price: item.price.toFixed(2),
+    oldPrice: item.oldPrice !== null ? item.oldPrice.toFixed(2) : undefined,
+    barcode: undefined,
+    category: undefined,
+    imageUrl: item.imageUrl ?? undefined,
+    scrapedAt: new Date().toISOString(),
+  };
+}

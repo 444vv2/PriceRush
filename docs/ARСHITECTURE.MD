@@ -178,7 +178,7 @@ export const priceAlerts = pgTable('price_alerts', {
 | Topic | Producer | Consumer | Payload |
 |---|---|---|---|
 | `collect-requests` | api (scheduler) | collector | `{ retailerId, storeChain, storeExternalId }` |
-| `raw-prices` | collector | normalizer | `{ storeChain, storeExternalId, rawName, price, oldPrice?, barcode?, sourceUrl, scrapedAt }` |
+| `raw-prices` | collector | normalizer | `{ storeChain, storeExternalId, rawName, price, oldPrice?, barcode?, category?, imageUrl?, sourceUrl?, scrapedAt }` |
 | `price-events` | normalizer | notifier, api | `{ productId, storeId, price, oldPrice?, discountPercent?, changeType: "updated" \| "dropped" \| "restored" }` |
 
 8. Redis — ключі

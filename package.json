@@ -1,0 +1,16 @@
+{
+  "name": "pricerush",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "dependencies": {
+    "drizzle-orm": "^0.45.2",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.10"
+  }
+}

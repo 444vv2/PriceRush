@@ -1,0 +1,127 @@
+import {
+  pgTable,
+  text,
+  uuid,
+  timestamp,
+  numeric,
+  boolean,
+  index,
+  unique,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  displayName: text("display_name"),
+  avatarUrl: text("avatar_url"),
+  telegramChatId: text("telegram_chat_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const oauthAccounts = pgTable(
+  "oauth_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    provider: text("provider").notNull(),
+    providerAccountId: text("provider_account_id").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    uniqProviderAccount: unique().on(t.provider, t.providerAccountId),
+  }),
+);
+
+export const stores = pgTable("stores", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  chain: text("chain").notNull().unique(),
+  city: text("city").notNull().default("Львів"),
+  address: text("address"),
+  retailerId: text("retailer_id").notNull(),
+});
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    canonicalName: text("canonical_name").notNull(),
+    brand: text("brand"),
+    category: text("category"),
+    barcode: text("barcode").unique(),
+    imageUrl: text("image_url"),
+    weightGrams: numeric("weight_grams"),
+    normalizedKey: text("normalized_key"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    nameTrgmIdx: index("product_name_trgm_idx").using(
+      "gin",
+      sql`${t.canonicalName} gin_trgm_ops`,
+    ),
+    normalizedKeyIdx: index("product_normalized_key_idx").on(t.normalizedKey),
+  }),
+);
+
+export const productAliases = pgTable(
+  "product_aliases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    rawName: text("raw_name").notNull(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    storeChain: text("store_chain").notNull(),
+  },
+  (t) => ({
+    uniqRawNameChain: unique().on(t.rawName, t.storeChain),
+  }),
+);
+
+export const prices = pgTable(
+  "prices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    price: numeric("price").notNull(),
+    oldPrice: numeric("old_price"),
+    discountPercent: numeric("discount_percent"),
+    isPromo: boolean("is_promo").notNull().default(false),
+    cardRestricted: boolean("card_restricted").notNull().default(false),
+    collectedAt: timestamp("collected_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    productStoreTimeIdx: index("price_product_store_time_idx").on(
+      t.productId,
+      t.storeId,
+      t.collectedAt,
+    ),
+  }),
+);
+
+export const priceAlerts = pgTable("price_alerts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  productId: uuid("product_id")
+    .notNull()
+    .references(() => products.id),
+  targetPrice: numeric("target_price"),
+  notifyOnAnyDrop: boolean("notify_on_any_drop").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const brands = pgTable("brands", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

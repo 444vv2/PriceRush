@@ -1,0 +1,54 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+"""Decimal number, transported as a string to avoid float precision loss"""
+scalar Decimal
+
+type DiscountPage {
+  items: [Price!]!
+  total: Int!
+}
+
+type Price {
+  cardRestricted: Boolean!
+  collectedAt: DateTime!
+  discountPercent: Decimal
+  id: ID!
+  isPromo: Boolean!
+  oldPrice: Decimal
+  price: Decimal!
+  product: Product!
+  store: Store!
+}
+
+type Product {
+  barcode: String
+  brand: String
+  category: String
+  id: ID!
+  imageUrl: String
+  lowestPrice: Price
+  name: String!
+  prices: [Price!]!
+}
+
+type Query {
+  priceComparison(productId: ID!): [Price!]!
+  searchProducts(limit: Int! = 20, query: String!): [Product!]!
+  storeDiscounts(limit: Int! = 20, page: Int! = 1, storeId: ID!): DiscountPage!
+  stores: [Store!]!
+}
+
+type Store {
+  address: String
+  chain: String!
+  city: String!
+  id: ID!
+  name: String!
+}
