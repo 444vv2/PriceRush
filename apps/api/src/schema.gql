@@ -41,6 +41,9 @@ type Price {
   price: Decimal!
   product: Product!
   store: Store!
+
+  """Last day of the promo price (YYYY-MM-DD), when known"""
+  validUntil: String
 }
 
 enum PriceHistoryPeriod {
