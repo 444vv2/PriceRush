@@ -17,6 +17,7 @@ const product = (overrides: Partial<ZakazProduct>): ZakazProduct => ({
   category_id: 'hard-cheese-auchan',
   img: { s350x350: 'https://img.zakaz.ua/cheese.jpg' },
   web_url: 'https://auchan.zakaz.ua/uk/products/sir-komo-150g--04820039802408/',
+  producer: { trademark: 'Комо' },
   ...overrides,
 });
 
@@ -35,6 +36,7 @@ describe('zakaz toRawPriceMessage', () => {
       sourceUrl:
         'https://auchan.zakaz.ua/uk/products/sir-komo-150g--04820039802408/',
       validUntil: '2026-12-22',
+      brand: 'Комо',
     });
   });
 
