@@ -16,6 +16,9 @@ describe('classifyProduct', () => {
     ['Тарілка глибока MBM Home Blue 14 см KP-48, шт', 'home_holiday'],
     ['Фарба акрилова Оффтоп 12 кольорів GSB9515', 'home_holiday'],
     ['Пивo 0,48 л Львівськe Різдвянe тeмнe ж/б', 'alcohol'],
+    ['Трубочки «Золоте зерно» «Тростинка» зі згущеним молоком, 100г', 'sweets_snacks'],
+    ['«Пташине молоко» в упаковці, 100г', 'sweets_snacks'],
+    ['Молоко Радимо пастеризоване 2,5% 870г', 'dairy_eggs'],
   ])('%s -> %s', (title, type) => {
     expect(classifyProduct(title)).toBe(type);
   });
