@@ -7,4 +7,6 @@ export interface RawAtbProduct {
   url: string;
   categorySlug?: string;
   imageUrl?: string;
+  /** Last day of the promo, YYYY-MM-DD. */
+  validUntil?: string;
 }

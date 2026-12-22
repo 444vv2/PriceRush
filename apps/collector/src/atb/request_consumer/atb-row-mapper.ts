@@ -14,6 +14,7 @@ export function toRawPriceMessage(
     category: item.categorySlug,
     imageUrl: item.imageUrl,
     sourceUrl: item.url,
+    validUntil: item.validUntil,
     scrapedAt: new Date().toISOString(),
   };
 }

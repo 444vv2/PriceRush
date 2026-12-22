@@ -2,8 +2,30 @@ import * as cheerio from 'cheerio';
 import { RawAtbProduct } from './atb.types';
 import { lastPageNumber } from '../../crawling/pagination';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * "до 05.01" -> "2027-01-05" when today is 2026-12-22. The badge has no year:
+ * a date more than a month before today is taken as next year's.
+ */
+export function promoEndDate(text: string, today: Date): string | null {
+  const match = text.match(/(\d{1,2})\.(\d{1,2})/);
+  if (!match) return null;
+
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  let year = today.getFullYear();
+  if (new Date(year, month - 1, day).getTime() < today.getTime() - 31 * DAY_MS) {
+    year += 1;
+  }
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
 export class AtbParser {
-  parse(html: string): RawAtbProduct[] {
+  parse(html: string, today = new Date()): RawAtbProduct[] {
     const $ = cheerio.load(html);
     const products: RawAtbProduct[] = [];
 
@@ -46,6 +68,11 @@ export class AtbParser {
       const discountPercent = discountMatch ? Number(discountMatch[1]) : null;
 
       const imageUrl = item.find('.catalog-item__img').attr('src');
+      const validUntil =
+        promoEndDate(
+          item.find('.catalog-item__labels .custom-product-label__date').first().text(),
+          today,
+        ) ?? undefined;
 
       if (title && !isNaN(price)) {
         products.push({
@@ -56,6 +83,7 @@ export class AtbParser {
           discountPercent,
           url,
           imageUrl,
+          validUntil,
         });
       }
     });

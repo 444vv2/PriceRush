@@ -1,4 +1,4 @@
-import { AtbParser } from './atb.parser';
+import { AtbParser, promoEndDate } from './atb.parser';
 
 describe('AtbParser', () => {
   let parser: AtbParser;
@@ -137,13 +137,35 @@ describe('AtbParser', () => {
       </article>
     `;
 
-    const [product] = parser.parse(html);
+    const [product] = parser.parse(html, new Date(2026, 11, 22));
 
     expect(product.discountPercent).toBe(55);
+    expect(product.validUntil).toBe('2027-01-05');
     expect(product.price).toBe(24.9);
     expect(product.oldPrice).toBe(55.9);
     expect(product.imageUrl).toBe(
       'https://src.zakaz.atbmarket.com/cache/photos/68881/catalog_list_68881.jpg',
     );
+  });
+
+  describe('promoEndDate', () => {
+    const dec22 = new Date(2026, 11, 22);
+
+    it('rolls a January date seen in December over to next year', () => {
+      expect(promoEndDate('до 05.01', dec22)).toBe('2027-01-05');
+    });
+
+    it('keeps a later date in the current year', () => {
+      expect(promoEndDate('до 28.12', dec22)).toBe('2026-12-28');
+    });
+
+    it('keeps a date that ended a few days ago in the current year', () => {
+      expect(promoEndDate('до 20.12', dec22)).toBe('2026-12-20');
+    });
+
+    it('returns null without a valid DD.MM date', () => {
+      expect(promoEndDate('', dec22)).toBeNull();
+      expect(promoEndDate('до 31.13', dec22)).toBeNull();
+    });
   });
 });
