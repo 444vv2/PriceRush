@@ -7,9 +7,9 @@ import { useChainFilterStore } from "@/stores/chain-filter-store";
 
 export default function DashboardPage() {
   const { chains, isLoading, error } = useStoreChains();
-  const isChainVisible = useChainFilterStore((state) => state.isChainVisible);
-  const visibleChains = chains.filter((chainSummary) =>
-    isChainVisible(chainSummary.chain),
+  const hiddenChains = useChainFilterStore((state) => state.hiddenChains);
+  const visibleChains = chains.filter(
+    (chainSummary) => !hiddenChains.includes(chainSummary.chain),
   );
 
   return (

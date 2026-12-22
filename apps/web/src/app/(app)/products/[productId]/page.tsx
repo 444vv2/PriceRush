@@ -10,7 +10,7 @@ import { useChainFilterStore } from "@/stores/chain-filter-store";
 export default function ProductPage() {
   const params = useParams<{ productId: string }>();
   const { prices, isLoading, error, lastUpdatedStoreId } = usePriceComparison(params.productId);
-  const isChainVisible = useChainFilterStore((state) => state.isChainVisible);
+  const hiddenChains = useChainFilterStore((state) => state.hiddenChains);
 
   if (isLoading) {
     return <p className="p-6 text-sm text-gray-500">Loading…</p>;
@@ -29,7 +29,7 @@ export default function ProductPage() {
   }
 
   const visiblePrices = [...prices]
-    .filter((entry) => isChainVisible(entry.store.chain))
+    .filter((entry) => !hiddenChains.includes(entry.store.chain))
     .sort((a, b) => Number(a.price) - Number(b.price));
 
   return (

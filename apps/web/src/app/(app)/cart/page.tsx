@@ -12,12 +12,12 @@ export default function CartPage() {
     isLoading: isPricesLoading,
     error: pricesError,
   } = useCartPrices(items);
-  const isChainVisible = useChainFilterStore((state) => state.isChainVisible);
+  const hiddenChains = useChainFilterStore((state) => state.hiddenChains);
 
   const isLoading = isCartLoading || isPricesLoading;
   const error = cartError ?? pricesError;
-  const visibleSummaries = summaries.filter((summary) =>
-    isChainVisible(summary.storeChain),
+  const visibleSummaries = summaries.filter(
+    (summary) => !hiddenChains.includes(summary.storeChain),
   );
 
   if (isLoading) {
