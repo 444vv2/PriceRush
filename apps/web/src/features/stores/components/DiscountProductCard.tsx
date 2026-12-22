@@ -2,6 +2,32 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Price } from "@/features/catalog/types";
 
+const ENDING_SOON_DAYS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "2027-01-05" -> "до 05.01", highlighted when the promo ends within 3 days. */
+function PromoEndBadge({ validUntil }: { validUntil: string }) {
+  const [year, month, day] = validUntil.split("-").map(Number);
+  const end = new Date(year, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const daysLeft = Math.round((end.getTime() - today.getTime()) / DAY_MS);
+  if (daysLeft < 0) return null;
+
+  const soon = daysLeft <= ENDING_SOON_DAYS;
+  return (
+    <span
+      className={
+        soon
+          ? "inline-block rounded bg-orange-100 px-1.5 py-0.5 text-xs font-medium text-orange-700"
+          : "inline-block rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600"
+      }
+    >
+      {daysLeft === 0 ? "останній день" : `до ${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}`}
+    </span>
+  );
+}
+
 interface DiscountProductCardProps {
   entry: Price;
 }
@@ -28,6 +54,7 @@ export function DiscountProductCard({ entry }: DiscountProductCardProps) {
         {entry.product.brand && (
           <p className="text-xs text-gray-500">{entry.product.brand}</p>
         )}
+        {entry.validUntil && <PromoEndBadge validUntil={entry.validUntil} />}
       </div>
       <div className="shrink-0 text-right">
         <p className="text-base font-semibold text-green-600">

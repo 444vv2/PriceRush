@@ -15,6 +15,7 @@ const STORE_DISCOUNT_ADDED_SUBSCRIPTION = `
       isPromo
       cardRestricted
       collectedAt
+      validUntil
       store {
         id
         name
