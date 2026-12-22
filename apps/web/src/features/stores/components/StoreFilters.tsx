@@ -26,11 +26,23 @@ interface FiltersProps {
 }
 
 /** Search, sort and product type chips above the list. */
+/** How many side-panel filters are set, for the mobile "Фільтри" button. */
+export function countSideFilters(filter: StoreDiscountsFilter): number {
+  return (
+    (filter.minPrice != null || filter.maxPrice != null ? 1 : 0) +
+    (filter.minDiscount ? 1 : 0) +
+    (filter.endingSoon ? 1 : 0) +
+    (filter.brands?.length ?? 0)
+  );
+}
+
 export function StoreToolbar({
   filter,
   update,
   facets,
-}: FiltersProps & { facets: StoreFacets | null }) {
+  onOpenFilters,
+}: FiltersProps & { facets: StoreFacets | null; onOpenFilters: () => void }) {
+  const sideCount = countSideFilters(filter);
   const [search, setSearch] = useState(filter.search ?? "");
   // Follow the URL when it changes from outside (reset, back button).
   const [urlSearch, setUrlSearch] = useState(filter.search);
@@ -64,22 +76,32 @@ export function StoreToolbar({
           placeholder="Пошук у цьому магазині"
           className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30"
         />
-        <select
-          value={filter.sort ?? "DISCOUNT"}
-          onChange={(e) => update({ sort: e.target.value as StoreDiscountSort })}
-          aria-label="Сортування"
-          className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-green-500 focus:outline-none"
-        >
-          {Object.entries(SORT_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <div className="flex gap-2">
+          <select
+            value={filter.sort ?? "DISCOUNT"}
+            onChange={(e) => update({ sort: e.target.value as StoreDiscountSort })}
+            aria-label="Сортування"
+            className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-green-500 focus:outline-none sm:flex-none"
+          >
+            {Object.entries(SORT_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={onOpenFilters}
+            className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:border-green-500 lg:hidden"
+          >
+            Фільтри{sideCount > 0 && ` (${sideCount})`}
+          </button>
+        </div>
       </div>
 
       {facets && facets.types.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        // One scrollable row on small screens, so the chips don't push the list down.
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:flex-wrap lg:overflow-visible">
           {[...facets.types]
             .sort((a, b) => byTypeOrder(a.value, b.value))
             .map((t) => (
@@ -89,7 +111,7 @@ export function StoreToolbar({
                 onClick={() => toggleType(t.value)}
                 aria-pressed={selected.has(t.value)}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs transition",
+                  "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition",
                   selected.has(t.value)
                     ? "border-green-600 bg-green-600 text-white"
                     : "border-gray-200 text-gray-600 hover:border-green-500",
