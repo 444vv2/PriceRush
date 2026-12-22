@@ -25,7 +25,6 @@ export class RukavychkaFetcher {
           byId.set(product.externalId, product);
         }
 
-        // Page 1 knows the page count, so the rest are queued at once and fetched concurrently.
         if (request.userData.first) {
           const last = Math.min(this.parser.parseLastPage(html), MAX_PAGES);
           await addRequests(
