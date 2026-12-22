@@ -58,6 +58,8 @@ export const products = pgTable(
     imageUrl: text("image_url"),
     weightGrams: numeric("weight_grams"),
     normalizedKey: text("normalized_key"),
+    /** One of PRODUCT_TYPES, assigned by the normalizer's classifier. */
+    type: text("type").notNull().default("other"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
@@ -66,6 +68,7 @@ export const products = pgTable(
       sql`${t.canonicalName} gin_trgm_ops`,
     ),
     normalizedKeyIdx: index("product_normalized_key_idx").on(t.normalizedKey),
+    typeIdx: index("product_type_idx").on(t.type),
   }),
 );
 
