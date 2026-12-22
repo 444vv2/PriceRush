@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Post,
@@ -15,7 +16,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import type { Request, Response } from 'express';
-import { AuthService } from './auth.service';
+import { AuthService, OAUTH_EMAIL_TAKEN } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GoogleAuthGuard } from './google-auth.guard';
 import { GithubAuthGuard } from './github-auth.guard';
@@ -151,7 +152,17 @@ export class AuthController {
 
   private async handleOAuthCallback(req: Request, res: Response) {
     const profile = req.user as OAuthProfile;
-    const user = await this.authService.validateOAuthLogin(profile);
+    let user: Awaited<ReturnType<AuthService['validateOAuthLogin']>>;
+    try {
+      user = await this.authService.validateOAuthLogin(profile);
+    } catch (err) {
+      if (err instanceof ConflictException) {
+        const loginUrl = new URL(`${process.env.FRONTEND_URL}/login`);
+        loginUrl.searchParams.set('error', OAUTH_EMAIL_TAKEN);
+        return res.redirect(loginUrl.toString());
+      }
+      throw err;
+    }
     const { accessToken } = this.issueSession(user.id, res);
     const returnTo = this.decodeReturnTo(req);
 

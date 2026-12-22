@@ -20,6 +20,7 @@ import {
 import type { OAuthProfile } from './strategies/google.strategy';
 
 const SALT_ROUNDS = 10;
+export const OAUTH_EMAIL_TAKEN = 'account_exists';
 const MIN_PASSWORD_LENGTH = 8;
 
 
@@ -61,21 +62,26 @@ export class AuthService {
       return user;
     }
 
-    let [user] = await this.db
-      .select()
+    const [sameEmail] = await this.db
+      .select({ id: users.id })
       .from(users)
       .where(eq(users.email, profile.email));
 
-    if (!user) {
-      [user] = await this.db
-        .insert(users)
-        .values({
-          email: profile.email,
-          displayName: profile.displayName,
-          avatarUrl: profile.avatarUrl,
-        })
-        .returning();
+    // A provider account is linked only by its own id, never by email: a
+    // provider may let anyone claim an unverified address and would then
+    // open the victim's account.
+    if (sameEmail) {
+      throw new ConflictException(OAUTH_EMAIL_TAKEN);
     }
+
+    const [user] = await this.db
+      .insert(users)
+      .values({
+        email: profile.email,
+        displayName: profile.displayName,
+        avatarUrl: profile.avatarUrl,
+      })
+      .returning();
 
     await this.db.insert(oauthAccounts).values({
       userId: user.id,
