@@ -19,7 +19,7 @@ async function loadBrandsCache(): Promise<string[]> {
   return cachedBrands;
 }
 
-async function registerBrandIfNew(name: string): Promise<void> {
+export async function registerBrandIfNew(name: string): Promise<void> {
   const trimmed = name.trim();
   if (!trimmed) return;
 
@@ -38,7 +38,37 @@ export async function extractBrand(text: string): Promise<string | null> {
     return brandName;
   }
 
-  const known = await loadBrandsCache();
-  const lowerText = text.toLowerCase();
-  return known.find((brand) => lowerText.includes(brand.toLowerCase())) ?? null;
+  return findKnownBrand(text, await loadBrandsCache());
+}
+
+const tokens = (text: string) =>
+  text.toLowerCase().replace(/[®™©]/g, '').match(/[\p{L}\p{N}&']+/gu) ?? [];
+
+/**
+ * Longest known brand that appears in the text as whole words. Substring
+ * matching is not enough once the registry holds thousands of trademarks:
+ * "Ок" would be found inside "Окунь".
+ */
+const brandTokens = new Map<string, string[]>();
+
+export function findKnownBrand(text: string, known: string[]): string | null {
+  const words = tokens(text);
+  let best: { name: string; length: number } | null = null;
+  for (const name of known) {
+    let brandWords = brandTokens.get(name);
+    if (!brandWords) {
+      brandWords = tokens(name);
+      brandTokens.set(name, brandWords);
+    }
+    if (brandWords.length === 0) continue;
+    const length = brandWords.join(' ').length;
+    if (best && length <= best.length) continue;
+    for (let i = 0; i + brandWords.length <= words.length; i++) {
+      if (brandWords.every((w, j) => words[i + j] === w)) {
+        best = { name, length };
+        break;
+      }
+    }
+  }
+  return best?.name ?? null;
 }
