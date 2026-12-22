@@ -182,4 +182,17 @@ describe('AtbParser', () => {
 
     expect(parser.parse(html)[0].imageUrl).toBeUndefined();
   });
+
+  it('skips cards without a product link', () => {
+    const html = `
+      <article class="catalog-item">
+        <div class="catalog-item__title"><a>Хліб</a></div>
+        <div class="catalog-item__bottom"><div>
+          <data class="product-price__top"><span>19.<span>90</span></span></data>
+        </div></div>
+      </article>`;
+
+    expect(parser.parse(html)).toEqual([]);
+  });
+
 });

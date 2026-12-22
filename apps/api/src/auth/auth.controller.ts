@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Post,
@@ -13,14 +14,19 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { basename, join } from 'path';
+import { unlink } from 'fs/promises';
 import type { Request, Response } from 'express';
-import { AuthService } from './auth.service';
+import { AuthService, OAUTH_EMAIL_TAKEN } from './auth.service';
+import { safeReturnPath } from './return-path';
+import { avatarExtension } from './avatar-file';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GoogleAuthGuard } from './google-auth.guard';
 import { GithubAuthGuard } from './github-auth.guard';
 import type { OAuthProfile } from './strategies/google.strategy';
 
+const AVATAR_DIR = './uploads/avatars';
+const AVATAR_URL_PREFIX = '/uploads/avatars/';
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const REFRESH_COOKIE_OPTIONS = {
@@ -100,16 +106,16 @@ export class AuthController {
   @UseInterceptors(
     FileInterceptor('avatar', {
       storage: diskStorage({
-        destination: './uploads/avatars',
+        destination: AVATAR_DIR,
         filename: (_req, file, callback) => {
           const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-          callback(null, `${uniqueSuffix}${extname(file.originalname)}`);
+          callback(null, `${uniqueSuffix}${avatarExtension(file.mimetype)}`);
         },
       }),
       fileFilter: (_req, file, callback) => {
-        if (!file.mimetype.startsWith('image/')) {
+        if (!avatarExtension(file.mimetype)) {
           callback(
-            new BadRequestException('Only image files are allowed'),
+            new BadRequestException('Only JPEG, PNG, WebP or GIF images are allowed'),
             false,
           );
           return;
@@ -121,11 +127,19 @@ export class AuthController {
   )
   async uploadAvatar(
     @Req() req: Request,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile() file: Express.Multer.File | undefined,
   ) {
+    if (!file) {
+      throw new BadRequestException('Attach an image in the "avatar" field');
+    }
     const { userId } = req.user as { userId: string };
-    const avatarUrl = `/uploads/avatars/${file.filename}`;
-    await this.authService.updateAvatar(userId, avatarUrl);
+    const avatarUrl = `${AVATAR_URL_PREFIX}${file.filename}`;
+    const previous = await this.authService.updateAvatar(userId, avatarUrl);
+
+    // The old upload is no longer referenced; OAuth avatars are external URLs.
+    if (previous?.startsWith(AVATAR_URL_PREFIX)) {
+      await unlink(join(AVATAR_DIR, basename(previous))).catch(() => undefined);
+    }
     return { avatarUrl };
   }
 
@@ -142,8 +156,7 @@ export class AuthController {
     const state = req.query.state as string | undefined;
     if (!state) return '/dashboard';
     try {
-      const decoded = Buffer.from(state, 'base64url').toString('utf-8');
-      return decoded.startsWith('/') ? decoded : '/dashboard';
+      return safeReturnPath(Buffer.from(state, 'base64url').toString('utf-8'));
     } catch {
       return '/dashboard';
     }
@@ -151,12 +164,23 @@ export class AuthController {
 
   private async handleOAuthCallback(req: Request, res: Response) {
     const profile = req.user as OAuthProfile;
-    const user = await this.authService.validateOAuthLogin(profile);
-    const { accessToken } = this.issueSession(user.id, res);
+    let user: Awaited<ReturnType<AuthService['validateOAuthLogin']>>;
+    try {
+      user = await this.authService.validateOAuthLogin(profile);
+    } catch (err) {
+      if (err instanceof ConflictException) {
+        const loginUrl = new URL(`${process.env.FRONTEND_URL}/login`);
+        loginUrl.searchParams.set('error', OAUTH_EMAIL_TAKEN);
+        return res.redirect(loginUrl.toString());
+      }
+      throw err;
+    }
+    // Only the httpOnly refresh cookie is set here; the callback page exchanges
+    // it for an access token, so no token ends up in the URL, history or logs.
+    this.issueSession(user.id, res);
     const returnTo = this.decodeReturnTo(req);
 
     const redirectUrl = new URL(`${process.env.FRONTEND_URL}/auth/callback`);
-    redirectUrl.searchParams.set('accessToken', accessToken);
     redirectUrl.searchParams.set('returnTo', returnTo);
 
     res.redirect(redirectUrl.toString());
