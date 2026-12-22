@@ -45,7 +45,7 @@ GraphQL API, ETL-пайплайном нормалізації різнорід�
 - [x] **Фаза 2 — Перший collector**: інтеграція з `stores-api.zakaz.ua` (Ашан/Metro/Novus), запис у Postgres напряму (без Kafka)
 - [x] **Фаза 3 — Kafka pipeline**: `collect-requests` → collector → `raw-prices` → normalizer (pg_trgm matching) → `price-events`
 - [x] **Фаза 4 — Ще collectors**: Сільпо, АТБ, Рукавичка
-- [ ] **Фаза 5 — Realtime**: GraphQL Subscriptions, сторінка порівняння цін, стрічка знижок магазину
+- [x] **Фаза 5 — Realtime**: GraphQL Subscriptions, сторінка порівняння цін, стрічка знижок магазину
 - [ ] **Фаза 6 — Price Alerts**: підписка на продукт/цільову ціну, Notifier у Telegram
 - [ ] **Фаза 7 — Тести, деплой**: unit/e2e тести, CI/CD, продакшн
 
