@@ -164,6 +164,18 @@ export const brands = pgTable("brands", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Created by migration 0009; kept for the planned password recovery flow.
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const telegramLinkTokens = pgTable("telegram_link_tokens", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")
