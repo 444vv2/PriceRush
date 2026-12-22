@@ -40,8 +40,18 @@ function words(title: string): string[] {
   );
 }
 
-// "паст" and "пастеризоване" are the same word abbreviated by another chain.
-const sameWord = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
+function commonPrefix(a: string, b: string): number {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i;
+}
+
+// Same word when one abbreviates the other ("паст" / "пастеризоване") or only
+// the ending differs ("чорниця" / "чорниці").
+const sameWord = (a: string, b: string) =>
+  a.startsWith(b) ||
+  b.startsWith(a) ||
+  commonPrefix(a, b) >= Math.max(4, Math.min(a.length, b.length) - 2);
 
 /**
  * False when two titles describe different products: a different fat %,

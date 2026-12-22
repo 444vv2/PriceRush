@@ -25,6 +25,8 @@ describe('titlesCompatible', () => {
     ['Сир Bergader Камамбер 51% 150г', 'Сир Bergader Брі 51% 150г'],
     ['Бритви одноразові чоловічі Gillette Blue 3 Comfort 3шт', 'Бритви одноразові чоловічі Gillette Blue 3 Comfort 12шт'],
     ['Сир Kaserei Champignon Cambozola Classic 70%, 1 кг', 'Сир Kaserei Champignon Dorblu Classic 50%, 1 кг'],
+    ['Бренді Aznauri 5 років 40% 0,7л', 'Бренді Aznauri 3 роки 40% 0,7л'],
+    ['Кетчуп Королівський Смак Лагідний 250г', 'Кетчуп Чумак Лагідний 250г'],
   ])('rejects %s ~ %s', (a, b) => {
     expect(titlesCompatible(a, b)).toBe(false);
   });
@@ -34,6 +36,7 @@ describe('titlesCompatible', () => {
     ['Молоко Паст 2.5% Пет 870Г Радимо', 'Молоко Радимо пастеризоване 2,5% 870г'],
     ['Кока-Кола 0.5л', 'Кока-Кола 500мл'],
     ['Пивo 0,48 л Львівськe Різдвянe тeмнe ж/б', 'Пиво Львівське Різдвяне темне 0.48л'],
+    ['Десерт Konti Bonjour зі смаком чорниця-маскарпоне 232г', 'Десерт Bonjour зі смаком чорниці та маскарпоне, 232г'],
   ])('accepts %s ~ %s', (a, b) => {
     expect(titlesCompatible(a, b)).toBe(true);
   });
