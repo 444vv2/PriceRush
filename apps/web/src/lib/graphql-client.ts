@@ -18,8 +18,14 @@ export async function graphqlRequest<T, V extends object = object>(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     });
   } catch (error) {
+    // Apollo reports an expired token as HTTP 200 with an UNAUTHENTICATED
+    // error, so the status code alone never triggered a refresh.
     const isUnauthorized =
-      error instanceof ClientError && error.response.status === 401;
+      error instanceof ClientError &&
+      (error.response.status === 401 ||
+        (error.response.errors ?? []).some(
+          (e) => e.extensions?.code === "UNAUTHENTICATED",
+        ));
 
     if (isUnauthorized && !isRetry) {
       const refreshed = await refreshAccessToken();
