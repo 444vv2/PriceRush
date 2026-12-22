@@ -1,39 +1,29 @@
-import { chromium, Browser } from 'playwright';
+import { Injectable } from '@nestjs/common';
+import { HttpCrawler } from 'crawlee';
+import { crawlerDefaults } from '../../crawling/crawler-defaults';
+import type { BlyzenkoPromotionsPage } from './blyzenko.types';
 
-const URL = 'https://blyzenko.ua/promotions';
-const USER_AGENT = 'PriceRushBot/1.0 (+github.com/444vv2/PriceRush)';
-const MAX_SCROLLS = 60;
-const SCROLL_PAUSE_MS = 800;
+// The /promotions page is a Vue app that renders this JSON; reading it directly
+// avoids a headless browser (the page never reaches network idle).
+const PROMOTIONS_URL =
+  'https://blyzenko.ua/wp-json/wp/v2/blyzenko-page/promotions';
 
+@Injectable()
 export class BlyzenkoFetcher {
-  async fetchHtml(): Promise<string> {
-    const browser: Browser = await chromium.launch({ headless: true });
-    try {
-      const context = await browser.newContext({ userAgent: USER_AGENT });
-      const page = await context.newPage();
+  async fetchPromotions(): Promise<BlyzenkoPromotionsPage> {
+    let page: BlyzenkoPromotionsPage | null = null;
 
-      await page.goto(URL, { waitUntil: 'networkidle', timeout: 30_000 });
+    const crawler = new HttpCrawler({
+      ...crawlerDefaults(),
+      requestHandler: async ({ json }) => {
+        page = json as BlyzenkoPromotionsPage;
+      },
+    });
+    await crawler.run([PROMOTIONS_URL]);
 
-      const CARD_SELECTOR = '#sales li.sale-item';
-
-      let prevCount = 0;
-      for (let i = 0; i < MAX_SCROLLS; i++) {
-        await page.mouse.wheel(0, 4000);
-        await page.waitForTimeout(SCROLL_PAUSE_MS);
-
-        const count = await page.locator(CARD_SELECTOR).count();
-        console.log(`Iteration ${i + 1}: ${count} items`);
-
-        if (count === prevCount) {
-          console.log('Number of items did not increase - stopping');
-          break;
-        }
-        prevCount = count;
-      }
-
-      return await page.content();
-    } finally {
-      await browser.close();
+    if (!page) {
+      throw new Error(`Blyzenko promotions not fetched from ${PROMOTIONS_URL}`);
     }
+    return page;
   }
 }

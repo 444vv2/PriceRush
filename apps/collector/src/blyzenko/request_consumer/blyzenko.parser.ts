@@ -1,6 +1,9 @@
-import * as cheerio from 'cheerio';
 import { createHash } from 'crypto';
-import { RawBlyzenkoProduct } from './blyzenko.types';
+import {
+  BlyzenkoPromoItem,
+  BlyzenkoPromotionsPage,
+  RawBlyzenkoProduct,
+} from './blyzenko.types';
 
 function makeExternalId(title: string, description: string): string {
   return createHash('sha1')
@@ -9,49 +12,47 @@ function makeExternalId(title: string, description: string): string {
     .slice(0, 16);
 }
 
-function parsePrice(text: string): number | null {
-  const value = parseFloat(text.replace(',', '.').trim());
+function parsePrice(text: string | undefined): number | null {
+  const value = parseFloat((text ?? '').replace(',', '.').trim());
   return isNaN(value) ? null : value;
 }
 
+function imageUrl(image: BlyzenkoPromoItem['image_product']): string | null {
+  if (typeof image === 'string') return image || null;
+  return (image && image.url) || null;
+}
+
 export class BlyzenkoParser {
-  parse(html: string): RawBlyzenkoProduct[] {
-    const $ = cheerio.load(html);
-    const products: RawBlyzenkoProduct[] = [];
+  parse(page: BlyzenkoPromotionsPage): RawBlyzenkoProduct[] {
+    const items = [
+      ...(page.acf.sale || []),
+      ...(page.acf.sale_suddenly || []),
+    ];
+    const byId = new Map<string, RawBlyzenkoProduct>();
 
-    $('#sales li.sale-item').each((_, el) => {
-      const item = $(el);
+    for (const item of items) {
+      const title = (item.name_product ?? '').trim();
+      const description = (item.producer ?? '').trim();
+      const price = parsePrice(item.sale_price);
+      if (!title || price === null) continue;
 
-      const title = item.find('h3.title').text().trim();
-      const description = item.find('p.text').text().trim();
+      const regular = parsePrice(item.product_price);
+      const oldPrice = regular !== null && regular > price ? regular : null;
+      const externalId = makeExternalId(title, description);
 
-      const price = parsePrice(item.find('.price-wrap .sale-price').text());
-      const oldPriceText = item
-        .find('.price-wrap .default-price')
-        .text()
-        .trim();
-      const oldPrice = oldPriceText ? parsePrice(oldPriceText) : null;
+      byId.set(externalId, {
+        externalId,
+        title,
+        description,
+        price,
+        oldPrice,
+        discountPercent: oldPrice
+          ? Math.round((1 - price / oldPrice) * 100)
+          : null,
+        imageUrl: imageUrl(item.image_product),
+      });
+    }
 
-      const discountBadge = item.find('.price-wrap .discount').text().trim(); // "-37%"
-      const discountPercent = discountBadge
-        ? parseInt(discountBadge.replace(/[^\d]/g, ''), 10) || null
-        : null;
-
-      const imageUrl = item.find('.image-wrap img').attr('src') ?? null;
-
-      if (title && price !== null) {
-        products.push({
-          externalId: makeExternalId(title, description),
-          title,
-          description,
-          price,
-          oldPrice,
-          discountPercent,
-          imageUrl,
-        });
-      }
-    });
-
-    return products;
+    return [...byId.values()];
   }
 }

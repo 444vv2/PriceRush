@@ -20,8 +20,8 @@ export class BlyzenkoService implements RetailerCollector {
   async collect(request: CollectRequestMessage): Promise<void> {
     this.logger.log('Starting Blyzenko collection...');
 
-    const html = await this.fetcher.fetchHtml();
-    const products = this.parser.parse(html);
+    const page = await this.fetcher.fetchPromotions();
+    const products = this.parser.parse(page);
     this.logger.log(`Collected ${products.length} products from Blyzenko`);
 
     const messages = products.map((product) =>
