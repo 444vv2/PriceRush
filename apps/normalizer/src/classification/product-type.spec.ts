@@ -1,0 +1,34 @@
+import { classifyProduct } from './product-type';
+
+describe('classifyProduct', () => {
+  it.each([
+    ['Шоколад молочний Milka з цілим мигдалем 90г', 'sweets_snacks'],
+    ['Сир «Комо» «Сметанковий» 50%, 100г', 'dairy_eggs'],
+    ['Морозиво Рудь Цукрова вата 70г', 'frozen'],
+    ['Гель для душу Nivea Creme Soft 750мл', 'personal_care'],
+    ['Гель для прання Persil Color 1,5л', 'household'],
+    ['Конструктор LEGO DUPLO Town Уперше: візит до лікаря 10449, шт', 'toys'],
+    ['Корм вологий Гав! з яловичиною для дорослих собак 1,25кг', 'pets'],
+    ['Шкарпетки чоловічі Легка Хода 6391 темно-сірі р.29, 1 пара', 'clothing'],
+    ['Пюре 180 г Чудо-чадо Вітамінний салатик', 'baby'],
+    ['Гор Класична 40% 0.25Л Козацька Рада', 'alcohol'],
+    ['Джин Beefeater безалкогольний 0,7л', 'drinks'],
+    ['Тарілка глибока MBM Home Blue 14 см KP-48, шт', 'home_holiday'],
+    ['Фарба акрилова Оффтоп 12 кольорів GSB9515', 'home_holiday'],
+    ['Пивo 0,48 л Львівськe Різдвянe тeмнe ж/б', 'alcohol'],
+  ])('%s -> %s', (title, type) => {
+    expect(classifyProduct(title)).toBe(type);
+  });
+
+  it('prefers the zakaz.ua category over the title', () => {
+    expect(classifyProduct('Lagavulin 16 YO', 'whiskey-metro')).toBe('alcohol');
+  });
+
+  it('ignores ATB promo slugs, which are not product types', () => {
+    expect(classifyProduct('Локшина 65 г Glads рисова', 'Christmas_baskets')).toBe('grocery');
+  });
+
+  it('falls back to other', () => {
+    expect(classifyProduct('Адвент-календар Chupa Chups Perfetti, 225г')).toBe('other');
+  });
+});
