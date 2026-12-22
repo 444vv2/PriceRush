@@ -12,4 +12,6 @@ export interface PriceUpdatePubSubPayload {
   isPromo: boolean;
   cardRestricted: boolean;
   collectedAt: string;
+  /** YYYY-MM-DD */
+  validUntil?: string | null;
 }

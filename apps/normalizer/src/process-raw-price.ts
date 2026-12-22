@@ -42,6 +42,7 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
       isPromo: Boolean(msg.oldPrice),
       cardRestricted: false,
       collectedAt: new Date(msg.scrapedAt),
+      validUntil: msg.validUntil ?? null,
     })
     .returning();
 
@@ -56,6 +57,7 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
       isPromo: insertedPrice.isPromo,
       cardRestricted: insertedPrice.cardRestricted,
       collectedAt: insertedPrice.collectedAt.toISOString(),
+      validUntil: insertedPrice.validUntil,
     });
   }
 
