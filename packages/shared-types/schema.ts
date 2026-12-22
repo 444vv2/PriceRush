@@ -8,6 +8,7 @@ import {
   index,
   unique,
   integer,
+  date,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -135,6 +136,8 @@ export const prices = pgTable(
     isPromo: boolean("is_promo").notNull().default(false),
     cardRestricted: boolean("card_restricted").notNull().default(false),
     collectedAt: timestamp("collected_at").defaultNow().notNull(),
+    /** Last day the promo price is valid, when the retailer publishes it. */
+    validUntil: date("valid_until"),
   },
   (t) => ({
     productStoreTimeIdx: index("price_product_store_time_idx").on(

@@ -12,6 +12,8 @@ export interface RawPriceMessage {
   category?: string;
   imageUrl?: string;
   sourceUrl?: string;
+  /** Last day of the promo, YYYY-MM-DD, when the retailer publishes it. */
+  validUntil?: string;
   scrapedAt: string;
 }
 
