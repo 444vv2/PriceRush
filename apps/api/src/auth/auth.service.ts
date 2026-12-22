@@ -98,20 +98,13 @@ export class AuthService {
       .from(users)
       .where(eq(users.email, email));
 
-    if (existingUser?.passwordHash) {
+    // Any existing account blocks registration. Setting a password on an
+    // OAuth-only account here would hand it to whoever knows the email.
+    if (existingUser) {
       throw new ConflictException('An account with this email already exists.');
     }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-
-    if (existingUser) {
-      const [user] = await this.db
-        .update(users)
-        .set({ passwordHash })
-        .where(eq(users.id, existingUser.id))
-        .returning();
-      return user;
-    }
 
     const [user] = await this.db
       .insert(users)
