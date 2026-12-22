@@ -10,7 +10,7 @@
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
-    "collect:zakaz": "tsx src/run-collect-zakaz.ts",
+    "collect:dry-run": "tsx src/dry-run-collect.ts",
     "dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
