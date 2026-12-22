@@ -15,19 +15,24 @@ export function fixHomoglyphs(text: string): string {
   );
 }
 
-const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(%|шт|кг|г|мл|л)(?!\p{L})/gu;
+const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(%|шт|кг|г|мл|л|см|мм)(?!\p{L})/gu;
 const TO_GRAMS: Record<string, number> = { кг: 1000, г: 1, л: 1000, мл: 1 };
+const TO_MM: Record<string, number> = { см: 10, мм: 1 };
+// A title may add one descriptive word ("густий", a brand prefix); two or more
+// usually name a different variant ("яблуко вишня", "Black Barrel").
+const MAX_EXTRA_WORDS = 1;
 // Packaging and filler words that retailers add or drop at will.
 const IGNORED_WORDS = new Set(['пет', 'пак', 'упак', 'вак', 'тм', 'акція', 'новинка']);
 
-type QuantityKind = 'percent' | 'pieces' | 'weight';
+type QuantityKind = 'percent' | 'pieces' | 'weight' | 'size';
 
 function quantities(title: string): Record<QuantityKind, Set<number>> {
-  const found = { percent: new Set<number>(), pieces: new Set<number>(), weight: new Set<number>() };
+  const found = { percent: new Set<number>(), pieces: new Set<number>(), weight: new Set<number>(), size: new Set<number>() };
   for (const [, raw, unit] of title.matchAll(QUANTITY)) {
     const value = Number(raw.replace(',', '.'));
     if (unit === '%') found.percent.add(value);
     else if (unit === 'шт') found.pieces.add(value);
+    else if (unit in TO_MM) found.size.add(Math.round(value * TO_MM[unit]));
     else found.weight.add(Math.round(value * TO_GRAMS[unit]));
   }
   return found;
@@ -55,8 +60,9 @@ const sameWord = (a: string, b: string) =>
 
 /**
  * False when two titles describe different products: a different fat %,
- * piece count or weight, or both sides carrying a word the other lacks
- * ("Йогурт Вишня" vs "Йогурт Персик", "Гауда" vs "Едам").
+ * piece count, weight or size, both sides carrying a word the other lacks
+ * ("Йогурт Вишня" vs "Йогурт Персик"), or one side adding more than one word
+ * ("Нектар яблучний" vs "Нектар яблуко вишня пастеризований").
  */
 export function titlesCompatible(a: string, b: string): boolean {
   const left = fixHomoglyphs(a).toLowerCase();
@@ -64,7 +70,7 @@ export function titlesCompatible(a: string, b: string): boolean {
 
   const qa = quantities(left);
   const qb = quantities(right);
-  for (const kind of ['percent', 'pieces', 'weight'] as const) {
+  for (const kind of ['percent', 'pieces', 'weight', 'size'] as const) {
     if (qa[kind].size && qb[kind].size) {
       const sa = [...qa[kind]].sort().join();
       const sb = [...qb[kind]].sort().join();
@@ -76,5 +82,6 @@ export function titlesCompatible(a: string, b: string): boolean {
   const wb = words(right);
   const onlyLeft = wa.filter((w) => !wb.some((v) => sameWord(w, v)));
   const onlyRight = wb.filter((w) => !wa.some((v) => sameWord(w, v)));
-  return onlyLeft.length === 0 || onlyRight.length === 0;
+  if (onlyLeft.length > 0 && onlyRight.length > 0) return false;
+  return Math.max(onlyLeft.length, onlyRight.length) <= MAX_EXTRA_WORDS;
 }

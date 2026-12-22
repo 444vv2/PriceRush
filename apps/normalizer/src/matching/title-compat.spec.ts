@@ -27,6 +27,10 @@ describe('titlesCompatible', () => {
     ['Сир Kaserei Champignon Cambozola Classic 70%, 1 кг', 'Сир Kaserei Champignon Dorblu Classic 50%, 1 кг'],
     ['Бренді Aznauri 5 років 40% 0,7л', 'Бренді Aznauri 3 роки 40% 0,7л'],
     ['Кетчуп Королівський Смак Лагідний 250г', 'Кетчуп Чумак Лагідний 250г'],
+    ['Нектар Наш Сік яблучний 1,93л', 'Нектар Наш Сік Яблуко вишня пастеризований, 1,93л'],
+    ['Шоколад молочний Milka з цілим мигдалем 90г', 'Шоколад молочний Milka, 90г'],
+    ['ВІСКІ 40% 0.7Л JAMESON', 'Віскі Jameson Black Barrel 40% 0,7л'],
+    ['Сковорода Krauff з кришкою 20см', 'Сковорода Krauff алюмінієва з кришкою 26 см 25-45-294, шт'],
   ])('rejects %s ~ %s', (a, b) => {
     expect(titlesCompatible(a, b)).toBe(false);
   });
