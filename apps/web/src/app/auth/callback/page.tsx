@@ -2,29 +2,31 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useAuthStore } from "@/stores/auth-store";
+import { refreshAccessToken } from "@/lib/api-client";
+
+// Same rule as the API: only same-site paths; "//host" or "/\host" leave the site.
+function safeReturnPath(value: string | null): string {
+  if (!value || !value.startsWith("/")) return "/dashboard";
+  if (value.startsWith("//") || value.includes("\\")) return "/dashboard";
+  return value;
+}
 
 function CallbackHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const setAccessToken = useAuthStore((state) => state.setAccessToken);
   const handled = useRef(false);
 
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
 
-    const accessToken = searchParams.get("accessToken");
-    const returnTo = searchParams.get("returnTo") ?? "/dashboard";
+    const returnTo = safeReturnPath(searchParams.get("returnTo"));
 
-    if (!accessToken) {
-      router.replace("/login");
-      return;
-    }
-
-    setAccessToken(accessToken);
-    router.replace(returnTo);
-  }, [searchParams, router, setAccessToken]);
+    // The API set the refresh cookie during OAuth; trade it for an access token.
+    refreshAccessToken()
+      .then((token) => router.replace(token ? returnTo : "/login"))
+      .catch(() => router.replace("/login"));
+  }, [searchParams, router]);
 
   return <p>Signing you in…</p>;
 }
@@ -36,4 +38,3 @@ export default function AuthCallbackPage() {
     </Suspense>
   );
 }
-

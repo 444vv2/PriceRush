@@ -61,4 +61,19 @@ describe('SilpoParser', () => {
   it('returns empty array when no product cards present', () => {
     expect(new SilpoParser().parse('<div></div>')).toEqual([]);
   });
+
+  it('reads the id from links with a trailing slash or query string', () => {
+    const card = (href: string) => `
+      <article class="product-card">
+        <a class="product-card__link" href="${href}"></a>
+        <div class="product-card__title">Масло Ферма 82%</div>
+        <div class="product-card-price__displayPrice">69.99 грн</div>
+      </article>`;
+    const products = new SilpoParser().parse(
+      card('/product/maslo-ferma-739881/') + card('/product/maslo-ferma-739882?from=offers'),
+    );
+
+    expect(products.map((p) => p.externalId)).toEqual(['739881', '739882']);
+  });
 });
+

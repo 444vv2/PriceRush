@@ -7,8 +7,8 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { randomBytes } from 'crypto';
-import { and, eq } from 'drizzle-orm';
+import { createHash, randomBytes } from 'crypto';
+import { and, eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
 import * as schema from '@pricerush/shared-types';
@@ -20,8 +20,18 @@ import {
 import type { OAuthProfile } from './strategies/google.strategy';
 
 const SALT_ROUNDS = 10;
+export const OAUTH_EMAIL_TAKEN = 'account_exists';
+const INVALID_LOGIN = 'Invalid email or password.';
+// Compared against when there is no password hash, so a login for an unknown
+// or OAuth-only email takes as long as one for a password account.
+const DUMMY_HASH = bcrypt.hashSync('pricerush-no-such-password', SALT_ROUNDS);
 const MIN_PASSWORD_LENGTH = 8;
 
+
+/** Emails are compared and stored lower-case: "Ann@x.com" and "ann@x.com" are one user. */
+export const normalizeEmail = (email: string) => email.trim().toLowerCase();
+// Matches rows stored before emails were lower-cased, too.
+const emailEquals = (email: string) => sql`lower(${users.email}) = ${normalizeEmail(email)}`;
 
 function assertValidCredentials(email: string, password: string) {
   const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -61,21 +71,26 @@ export class AuthService {
       return user;
     }
 
-    let [user] = await this.db
-      .select()
+    const [sameEmail] = await this.db
+      .select({ id: users.id })
       .from(users)
-      .where(eq(users.email, profile.email));
+      .where(emailEquals(profile.email));
 
-    if (!user) {
-      [user] = await this.db
-        .insert(users)
-        .values({
-          email: profile.email,
-          displayName: profile.displayName,
-          avatarUrl: profile.avatarUrl,
-        })
-        .returning();
+    // A provider account is linked only by its own id, never by email: a
+    // provider may let anyone claim an unverified address and would then
+    // open the victim's account.
+    if (sameEmail) {
+      throw new ConflictException(OAUTH_EMAIL_TAKEN);
     }
+
+    const [user] = await this.db
+      .insert(users)
+      .values({
+        email: normalizeEmail(profile.email),
+        displayName: profile.displayName,
+        avatarUrl: profile.avatarUrl,
+      })
+      .returning();
 
     await this.db.insert(oauthAccounts).values({
       userId: user.id,
@@ -96,26 +111,19 @@ export class AuthService {
     const [existingUser] = await this.db
       .select()
       .from(users)
-      .where(eq(users.email, email));
+      .where(emailEquals(email));
 
-    if (existingUser?.passwordHash) {
+    // Any existing account blocks registration. Setting a password on an
+    // OAuth-only account here would hand it to whoever knows the email.
+    if (existingUser) {
       throw new ConflictException('An account with this email already exists.');
     }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-    if (existingUser) {
-      const [user] = await this.db
-        .update(users)
-        .set({ passwordHash })
-        .where(eq(users.id, existingUser.id))
-        .returning();
-      return user;
-    }
-
     const [user] = await this.db
       .insert(users)
-      .values({ email, displayName, passwordHash })
+      .values({ email: normalizeEmail(email), displayName, passwordHash })
       .returning();
     return user;
   }
@@ -124,27 +132,29 @@ export class AuthService {
     const [user] = await this.db
       .select()
       .from(users)
-      .where(eq(users.email, email));
+      .where(emailEquals(email));
 
-    if (!user || !user.passwordHash) {
-      throw new UnauthorizedException(
-        user
-          ? 'This email is registered via Google or GitHub. Please continue with that provider.'
-          : 'Invalid email or password.',
-      );
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid email or password.');
+    // One message and one bcrypt comparison for every failure, so the response
+    // does not reveal whether the email exists or which provider it uses.
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user?.passwordHash ?? DUMMY_HASH,
+    );
+    if (!user?.passwordHash || !isPasswordValid) {
+      throw new UnauthorizedException(INVALID_LOGIN);
     }
 
     return user;
   }
 
-  async updateAvatar(userId: string, avatarUrl: string) {
+  /** Sets the avatar and returns the previous one, so its file can be removed. */
+  async updateAvatar(userId: string, avatarUrl: string): Promise<string | null> {
+    const [current] = await this.db
+      .select({ avatarUrl: users.avatarUrl })
+      .from(users)
+      .where(eq(users.id, userId));
     await this.db.update(users).set({ avatarUrl }).where(eq(users.id, userId));
-    return avatarUrl;
+    return current?.avatarUrl ?? null;
   }
 
 
@@ -175,9 +185,11 @@ export class AuthService {
     const token = randomBytes(16).toString('hex');
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
+    // Only the hash is stored, so a database copy cannot redeem the link.
+    // Must match hashLinkToken in apps/notifier telegram-link.service.
     await this.db.insert(telegramLinkTokens).values({
       userId,
-      token,
+      token: createHash('sha256').update(token).digest('hex'),
       expiresAt,
     });
 

@@ -9,6 +9,8 @@ async function bootstrap() {
 
   app.useStaticAssets(join(__dirname, '..', 'uploads'), {
     prefix: '/uploads',
+    // Serve uploads strictly as their declared type, never sniffed as HTML.
+    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
   });
 
   app.use(cookieParser());

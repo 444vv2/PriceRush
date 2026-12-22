@@ -4,17 +4,13 @@ import {
   BlyzenkoPromotionsPage,
   RawBlyzenkoProduct,
 } from './blyzenko.types';
+import { parsePrice } from '../../crawling/price';
 
 function makeExternalId(title: string, description: string): string {
   return createHash('sha1')
     .update(`${title}|${description}`)
     .digest('hex')
     .slice(0, 16);
-}
-
-function parsePrice(text: string | undefined): number | null {
-  const value = parseFloat((text ?? '').replace(',', '.').trim());
-  return isNaN(value) ? null : value;
 }
 
 /** "22/12/2026" -> "2026-12-22"; null for anything else. */
@@ -45,6 +41,10 @@ export class BlyzenkoParser {
       const regular = parsePrice(item.product_price);
       const oldPrice = regular !== null && regular > price ? regular : null;
       const externalId = makeExternalId(title, description);
+      // The same item can sit in both blocks; keep its lowest promo price
+      // instead of whichever block came last.
+      const seen = byId.get(externalId);
+      if (seen && seen.price <= price) continue;
 
       byId.set(externalId, {
         externalId,
