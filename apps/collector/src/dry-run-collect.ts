@@ -3,6 +3,9 @@
  * and prints what would be published to raw-prices.
  *
  *   npm run collect:dry-run -w collector -- <retailerId> [storeChain]
+ *
+ * Runs from the compiled build: tsx rewrites Crawlee's ESM into CommonJS and
+ * breaks import.meta.resolve in its fingerprint generator.
  */
 import 'dotenv/config';
 import type {
@@ -46,7 +49,7 @@ const collectors: Record<string, [RetailerCollector, string]> = {
     'BLYZENKO',
   ],
   silpo: [
-    new SilpoService(new SilpoFetcher(), new SilpoParser(), producer),
+    new SilpoService(new SilpoFetcher(new SilpoParser()), producer),
     'SILPO',
   ],
   zakaz: [new ZakazCollectorService(new ZakazApiClient(), producer), 'NOVUS'],
