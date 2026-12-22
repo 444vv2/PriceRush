@@ -1,0 +1,55 @@
+'use client';
+
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { FormField } from '@/components/ui/FormField';
+import { useCredentialsAuth } from '../useCredentialsAuth';
+
+interface CredentialsFormProps {
+  mode: 'login' | 'register';
+}
+
+export function CredentialsForm({ mode }: CredentialsFormProps) {
+  const { values, errors, formError, isSubmitting, setField, handleSubmit } = useCredentialsAuth(mode);
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+      {mode === 'register' && (
+        <FormField label="Name" htmlFor="name" error={errors.name}>
+          <Input
+            id="name"
+            value={values.name}
+            onChange={(e) => setField('name')(e.target.value)}
+            autoComplete="name"
+          />
+        </FormField>
+      )}
+
+      <FormField label="Email" htmlFor="email" error={errors.email}>
+        <Input
+          id="email"
+          type="email"
+          value={values.email}
+          onChange={(e) => setField('email')(e.target.value)}
+          autoComplete="email"
+        />
+      </FormField>
+
+      <FormField label="Password" htmlFor="password" error={errors.password}>
+        <Input
+          id="password"
+          type="password"
+          value={values.password}
+          onChange={(e) => setField('password')(e.target.value)}
+          autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+        />
+      </FormField>
+
+      {formError && <p className="text-sm text-red-500">{formError}</p>}
+
+      <Button type="submit" isLoading={isSubmitting}>
+        {mode === 'register' ? 'Register' : 'Login'}
+      </Button>
+    </form>
+  );
+}
