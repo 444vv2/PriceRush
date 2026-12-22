@@ -1,6 +1,7 @@
 /**
- * One-off: assigns products.type to every product and fills a missing brand
- * from the brand registry. Safe to re-run.
+ * Assigns products.type to every product and sets the brand from the brand
+ * registry (except for zakaz.ua products, whose brand is the retailer's).
+ * Safe to re-run.
  *
  *   npm run backfill:types -w normalizer
  */
@@ -12,6 +13,9 @@ import { classifyProduct } from './classification/product-type';
 import { findKnownBrand } from './matching/brand-registry';
 
 const BATCH = 500;
+// zakaz.ua products carry the retailer's own trademark; keep it. Other brands
+// were found in the registry and are recomputed, so lookup fixes apply.
+const ZAKAZ_SLUG = /-(novus|metro|auchan)$/;
 
 async function main(): Promise<void> {
   const known = (await db.select({ name: brands.name }).from(brands)).map((b) => b.name);
@@ -30,7 +34,10 @@ async function main(): Promise<void> {
     .map((r) => ({
       id: r.id,
       type: classifyProduct(r.canonical_name, r.category),
-      brand: r.brand ?? findKnownBrand(r.canonical_name, known),
+      brand:
+        r.category && ZAKAZ_SLUG.test(r.category)
+          ? r.brand
+          : (findKnownBrand(r.canonical_name, known) ?? r.brand),
       before: r,
     }))
     .filter((c) => c.type !== c.before.type || c.brand !== c.before.brand);

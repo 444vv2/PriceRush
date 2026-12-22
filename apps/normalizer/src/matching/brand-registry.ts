@@ -45,7 +45,8 @@ const tokens = (text: string) =>
   text.toLowerCase().replace(/[®™©]/g, '').match(/[\p{L}\p{N}&']+/gu) ?? [];
 
 /**
- * Longest known brand that appears in the text as whole words. Substring
+ * Known brand that appears in the text as whole words: the one with the most
+ * words, then the one that comes first ("LEGO Friends" -> LEGO). Substring
  * matching is not enough once the registry holds thousands of trademarks:
  * "Ок" would be found inside "Окунь".
  */
@@ -53,7 +54,7 @@ const brandTokens = new Map<string, string[]>();
 
 export function findKnownBrand(text: string, known: string[]): string | null {
   const words = tokens(text);
-  let best: { name: string; length: number } | null = null;
+  let best: { name: string; size: number; at: number } | null = null;
   for (const name of known) {
     let brandWords = brandTokens.get(name);
     if (!brandWords) {
@@ -61,11 +62,12 @@ export function findKnownBrand(text: string, known: string[]): string | null {
       brandTokens.set(name, brandWords);
     }
     if (brandWords.length === 0) continue;
-    const length = brandWords.join(' ').length;
-    if (best && length <= best.length) continue;
-    for (let i = 0; i + brandWords.length <= words.length; i++) {
+    const size = brandWords.length;
+    if (best && size < best.size) continue;
+    for (let i = 0; i + size <= words.length; i++) {
+      if (best && size === best.size && i >= best.at) break;
       if (brandWords.every((w, j) => words[i + j] === w)) {
-        best = { name, length };
+        best = { name, size, at: i };
         break;
       }
     }

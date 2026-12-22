@@ -97,6 +97,10 @@ describe('findKnownBrand', () => {
     ).toBe('Johnnie Walker');
   });
 
+  it('takes the first brand when two match with the same number of words', () => {
+    expect(findKnownBrand('Конструктор LEGO Friends Будинок 42666', ['Friends', 'LEGO'])).toBe('LEGO');
+  });
+
   it('ignores trademark signs and case', () => {
     expect(findKnownBrand('Шоколад чорний СВІТОЧ® Авторський 85г', ['Світоч'])).toBe('Світоч');
   });
