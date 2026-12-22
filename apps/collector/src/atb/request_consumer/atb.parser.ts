@@ -67,7 +67,9 @@ export class AtbParser {
       const discountMatch = discountBadge.match(/-\s*(\d+)\s*%/);
       const discountPercent = discountMatch ? Number(discountMatch[1]) : null;
 
-      const imageUrl = item.find('.catalog-item__img').attr('src');
+      // Products without a photo point to a relative placeholder ("/image/none.webp").
+      const imageSrc = item.find('.catalog-item__img').attr('src');
+      const imageUrl = imageSrc?.startsWith('https://') ? imageSrc : undefined;
       const validUntil =
         promoEndDate(
           item.find('.catalog-item__labels .custom-product-label__date').first().text(),

@@ -168,4 +168,18 @@ describe('AtbParser', () => {
       expect(promoEndDate('до 31.13', dec22)).toBeNull();
     });
   });
+
+  it('treats the relative "no photo" placeholder as no image', () => {
+    const html = `
+      <article class="catalog-item">
+        <img class="catalog-item__img" src="/image/none.webp">
+        <div class="catalog-item__title"><a href="/product/hlib">Хліб</a></div>
+        <div class="catalog-item__bottom"><div>
+          <data class="product-price__top"><span>19.<span>90</span></span></data>
+        </div></div>
+      </article>
+    `;
+
+    expect(parser.parse(html)[0].imageUrl).toBeUndefined();
+  });
 });
