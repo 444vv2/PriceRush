@@ -41,8 +41,13 @@ export async function extractBrand(text: string): Promise<string | null> {
   return findKnownBrand(text, await loadBrandsCache());
 }
 
+// Retailers write the apostrophe as ', `, ’ or ʼ ("Dewar`s" vs "Dewar's").
 const tokens = (text: string) =>
-  text.toLowerCase().replace(/[®™©]/g, '').match(/[\p{L}\p{N}&']+/gu) ?? [];
+  text
+    .toLowerCase()
+    .replace(/[®™©]/g, '')
+    .replace(/[`’ʼ‘]/g, "'")
+    .match(/[\p{L}\p{N}&']+/gu) ?? [];
 
 /**
  * Known brand that appears in the text as whole words: the one with the most

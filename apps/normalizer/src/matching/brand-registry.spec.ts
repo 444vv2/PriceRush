@@ -101,6 +101,10 @@ describe('findKnownBrand', () => {
     expect(findKnownBrand('Конструктор LEGO Friends Будинок 42666', ['Friends', 'LEGO'])).toBe('LEGO');
   });
 
+  it('treats all apostrophe variants as the same', () => {
+    expect(findKnownBrand("Віскі Dewar's White Label 40% 1л", ['Dewar`s'])).toBe('Dewar`s');
+  });
+
   it('ignores trademark signs and case', () => {
     expect(findKnownBrand('Шоколад чорний СВІТОЧ® Авторський 85г', ['Світоч'])).toBe('Світоч');
   });
