@@ -1,10 +1,10 @@
-import { eq, sql, and } from 'drizzle-orm';
-import { products } from '@pricerush/shared-types';
+import { eq, sql, and, or, isNull } from 'drizzle-orm';
+import { products, productAliases } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './../db';
 import { findProductIdByAlias, ensureAlias } from './product-alias';
 import { normalizeProduct, NormalizedProduct } from './normalize-product';
-import { fixHomoglyphs } from './title-compat';
+import { fixHomoglyphs, titlesCompatible } from './title-compat';
 
 const SIMILARITY_THRESHOLD = 0.5;
 
@@ -30,30 +30,44 @@ async function findByNormalizedKey(
   return match?.id ?? null;
 }
 
+const FUZZY_CANDIDATES = 10;
+
+/**
+ * Most similar existing product that can be the same item. A candidate is
+ * skipped when it already has an alias from this chain (a chain lists each
+ * item once), has a different barcode or brand, a different or unknown
+ * weight, or a title that names a different variant.
+ */
 async function findByFuzzyName(
-  cleanedTitle: string,
-  weightGrams: number | null,
+  msg: RawPriceMessage,
+  normalized: NormalizedProduct,
 ): Promise<string | null> {
-  const weightCondition =
-    weightGrams !== null
-      ? eq(products.weightGrams, weightGrams.toString())
-      : undefined;
+  const { cleanedTitle, weightGrams, brand } = normalized;
+  const similarity = sql`similarity(lower(${products.canonicalName}), ${cleanedTitle})`;
 
-  const similarityCondition = sql`similarity(lower(${products.canonicalName}), ${cleanedTitle}) > ${SIMILARITY_THRESHOLD}`;
-
-  const [match] = await db
-    .select({ id: products.id })
+  const candidates = await db
+    .select({ id: products.id, canonicalName: products.canonicalName })
     .from(products)
     .where(
-      weightCondition
-        ? and(weightCondition, similarityCondition)
-        : similarityCondition,
+      and(
+        sql`${similarity} > ${SIMILARITY_THRESHOLD}`,
+        weightGrams !== null
+          ? eq(products.weightGrams, weightGrams.toString())
+          : isNull(products.weightGrams),
+        sql`not exists (select 1 from ${productAliases} where ${productAliases.productId} = ${products.id} and ${productAliases.storeChain} = ${msg.storeChain})`,
+        // An equal barcode would have matched earlier, so any barcode here differs.
+        msg.barcode ? isNull(products.barcode) : undefined,
+        brand
+          ? or(isNull(products.brand), sql`lower(${products.brand}) = lower(${brand})`)
+          : undefined,
+      ),
     )
-    .orderBy(
-      sql`similarity(lower(${products.canonicalName}), ${cleanedTitle}) desc`,
-    )
-    .limit(1);
+    .orderBy(sql`${similarity} desc`)
+    .limit(FUZZY_CANDIDATES);
 
+  const match = candidates.find((c) =>
+    titlesCompatible(cleanedTitle, c.canonicalName),
+  );
   return match?.id ?? null;
 }
 
@@ -70,7 +84,7 @@ export async function findMatchingProductId(
   const byKey = await findByNormalizedKey(normalized.normalizedKey);
   if (byKey) return byKey;
 
-  return findByFuzzyName(normalized.cleanedTitle, normalized.weightGrams);
+  return findByFuzzyName(msg, normalized);
 }
 
 export interface UpsertResult {

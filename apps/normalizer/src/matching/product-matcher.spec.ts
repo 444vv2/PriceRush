@@ -102,12 +102,31 @@ describe('findMatchingProductId (cascade order)', () => {
   it('falls through to fuzzy match as the last resort', async () => {
     mockedFindByAlias.mockResolvedValue(null);
     const keyChain = makeChain([]); // normalizedKey не знайдено
-    const fuzzyChain = makeChain([{ id: 'fuzzy-id' }]);
+    const fuzzyChain = makeChain([
+      { id: 'fuzzy-id', canonicalName: 'Соус Торчин 350г' },
+    ]);
     mockSelect.mockReturnValueOnce(keyChain).mockReturnValueOnce(fuzzyChain);
 
     const result = await findMatchingProductId(baseMsg, baseNormalized);
 
     expect(result).toBe('fuzzy-id');
+  });
+
+  it('skips fuzzy candidates whose title names a different variant', async () => {
+    mockedFindByAlias.mockResolvedValue(null);
+    const keyChain = makeChain([]);
+    const fuzzyChain = makeChain([
+      { id: 'other-variant', canonicalName: 'Соус Торчин Часниковий 350г' },
+      { id: 'same-item', canonicalName: 'Соус Торчин 350 г' },
+    ]);
+    mockSelect.mockReturnValueOnce(keyChain).mockReturnValueOnce(fuzzyChain);
+
+    const result = await findMatchingProductId(
+      { ...baseMsg, rawName: 'Соус Торчин Лагідний 350г' },
+      { ...baseNormalized, cleanedTitle: 'соус торчин лагідний 350г' },
+    );
+
+    expect(result).toBe('same-item');
   });
 
   it('returns null when nothing matches at any cascade level', async () => {
