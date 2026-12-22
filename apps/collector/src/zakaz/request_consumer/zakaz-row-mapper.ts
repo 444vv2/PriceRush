@@ -10,18 +10,22 @@ export function toRawPriceMessage(
   item: ZakazProduct,
   storeChain: string,
 ): RawPriceMessage {
+  // zakaz.ua sends GTIN-14 with a leading zero ("04820039802408"); other sources use EAN-13.
+  const ean = item.ean.replace(/^0(?=\d{13}$)/, '');
   const hasDiscount = item.discount.status && item.discount.old_price !== null;
 
   return {
     storeChain,
-    rawName: item.title,
+    // Weighed goods have no weight in the title; tell the normalizer the price is per 1 kg.
+    rawName: item.unit === 'kg' ? `${item.title}, 1 кг` : item.title,
     price: kopiykyToUah(item.price),
     oldPrice: hasDiscount
       ? kopiykyToUah(item.discount.old_price as number)
       : undefined,
-    barcode: isRealBarcode(item.ean) ? item.ean : undefined,
+    barcode: isRealBarcode(ean) ? ean : undefined,
     category: item.category_id ?? undefined,
     imageUrl: item.img?.s350x350,
+    sourceUrl: item.web_url,
     scrapedAt: new Date().toISOString(),
   };
 }

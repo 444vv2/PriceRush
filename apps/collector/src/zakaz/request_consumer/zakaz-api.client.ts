@@ -1,17 +1,28 @@
 import { Injectable } from '@nestjs/common';
-import type { ZakazPromotionsResponse } from './zakaz-api.types';
+import { HttpCrawler } from 'crawlee';
+import { crawlerDefaults } from '../../crawling/crawler-defaults';
+import type { ZakazProduct, ZakazPromotionsResponse } from './zakaz-api.types';
 
-const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const API_URL = 'https://stores-api.zakaz.ua/stores';
+const PER_PAGE = 100; // API maximum
+const MAX_PAGES = 200;
+// Without it the API returns English titles, which the normalizer cannot match.
+const HEADERS = { 'Accept-Language': 'uk', Accept: 'application/json' };
 
 const ZAKAZ_REPRESENTATIVE_STORE_ID: Record<string, string> = {
-  novus: 'TODO_NOVUS_STORE_ID',
+  novus: '482010201',
+  metro: '48215637',
+  auchan: '48246409',
 };
+
+const pageUrl = (storeId: string, page: number) =>
+  `${API_URL}/${storeId}/products/filter_by_category/promotions/?per_page=${PER_PAGE}&page=${page}`;
 
 @Injectable()
 export class ZakazApiClient {
   resolveStoreId(storeChain: string): string {
-    const storeId = ZAKAZ_REPRESENTATIVE_STORE_ID[storeChain];
+    // stores.chain is upper-case in the DB ("NOVUS"), the map is keyed lower-case.
+    const storeId = ZAKAZ_REPRESENTATIVE_STORE_ID[storeChain.toLowerCase()];
     if (!storeId) {
       throw new Error(
         `No representative store id configured for chain: ${storeChain}`,
@@ -21,19 +32,33 @@ export class ZakazApiClient {
   }
 
   async fetchPromotions(storeChain: string): Promise<ZakazPromotionsResponse> {
-    const externalStoreId = this.resolveStoreId(storeChain);
-    const url = `https://stores-api.zakaz.ua/stores/${externalStoreId}/products/filter_by_category/promotions/`;
+    const storeId = this.resolveStoreId(storeChain);
+    const bySku = new Map<string, ZakazProduct>();
+    let count = 0;
 
-    const res = await fetch(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+    const crawler = new HttpCrawler({
+      ...crawlerDefaults(),
+      requestHandler: async ({ request, json, addRequests }) => {
+        const page = json as ZakazPromotionsResponse;
+        for (const item of page.results) bySku.set(item.sku, item);
+
+        if (request.userData.first) {
+          count = page.count;
+          const last = Math.min(Math.ceil(count / PER_PAGE), MAX_PAGES);
+          await addRequests(
+            Array.from({ length: last - 1 }, (_, i) => ({
+              url: pageUrl(storeId, i + 2),
+              headers: HEADERS,
+            })),
+          );
+        }
+      },
     });
 
-    if (!res.ok) {
-      throw new Error(
-        `Zakaz.ua response ${res.status} for chain ${storeChain}`,
-      );
-    }
+    await crawler.run([
+      { url: pageUrl(storeId, 1), headers: HEADERS, userData: { first: true } },
+    ]);
 
-    return res.json() as Promise<ZakazPromotionsResponse>;
+    return { count, results: [...bySku.values()] };
   }
 }

@@ -8,11 +8,15 @@ export interface ZakazDiscount {
 
 export interface ZakazProduct {
   ean: string;
+  sku: string;
   title: string;
+  /** 'kg' means `price` is per kilogram. */
+  unit: 'pcs' | 'kg' | string;
   price: number;
   discount: ZakazDiscount;
   category_id: string | null;
   img: { s350x350?: string } | null;
+  web_url?: string;
 }
 
 export interface ZakazPromotionsResponse {
