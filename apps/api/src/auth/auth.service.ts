@@ -21,6 +21,10 @@ import type { OAuthProfile } from './strategies/google.strategy';
 
 const SALT_ROUNDS = 10;
 export const OAUTH_EMAIL_TAKEN = 'account_exists';
+const INVALID_LOGIN = 'Invalid email or password.';
+// Compared against when there is no password hash, so a login for an unknown
+// or OAuth-only email takes as long as one for a password account.
+const DUMMY_HASH = bcrypt.hashSync('pricerush-no-such-password', SALT_ROUNDS);
 const MIN_PASSWORD_LENGTH = 8;
 
 
@@ -125,17 +129,14 @@ export class AuthService {
       .from(users)
       .where(eq(users.email, email));
 
-    if (!user || !user.passwordHash) {
-      throw new UnauthorizedException(
-        user
-          ? 'This email is registered via Google or GitHub. Please continue with that provider.'
-          : 'Invalid email or password.',
-      );
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid email or password.');
+    // One message and one bcrypt comparison for every failure, so the response
+    // does not reveal whether the email exists or which provider it uses.
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user?.passwordHash ?? DUMMY_HASH,
+    );
+    if (!user?.passwordHash || !isPasswordValid) {
+      throw new UnauthorizedException(INVALID_LOGIN);
     }
 
     return user;
