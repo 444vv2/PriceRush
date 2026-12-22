@@ -6,7 +6,10 @@ import {
   Query,
   ResolveField,
   Resolver,
+  Subscription,
 } from '@nestjs/graphql';
+import { Inject } from '@nestjs/common';
+import { PubSub } from 'graphql-subscriptions';
 import { Price } from './models/price.model';
 import { DiscountPage } from './models/discount-page.model';
 import { Store } from '../stores/models/store.model';
@@ -14,6 +17,7 @@ import { Product } from '../products/models/product.model';
 import { PricesService } from './prices.service';
 import { StoresService } from '../stores/stores.service';
 import { ProductsService } from '../products/products.service';
+import { PUB_SUB } from '../redis/redis.constants';
 
 type PriceRow = Price & {
   storeId: string;
@@ -28,6 +32,7 @@ export class PricesResolver {
     private readonly pricesService: PricesService,
     private readonly storesService: StoresService,
     private readonly productsService: ProductsService,
+    @Inject(PUB_SUB) private readonly pubSub: PubSub,
   ) {}
 
   @Query(() => [Price], { name: 'priceComparison' })
@@ -52,5 +57,31 @@ export class PricesResolver {
   @ResolveField(() => Product)
   product(@Parent() price: PriceRow) {
     return price.product ?? this.productsService.findOne(price.productId);
+  }
+
+  @Subscription(() => Price, {
+    name: 'priceUpdated',
+    filter: (payload, variables) =>
+      payload.priceUpdated.productId === variables.productId,
+    resolve: (payload) => ({
+      ...payload.priceUpdated,
+      collectedAt: new Date(payload.priceUpdated.collectedAt),
+    }),
+  })
+  priceUpdated(@Args('productId', { type: () => ID }) _productId: string) {
+    return this.pubSub.asyncIterableIterator('priceUpdated');
+  }
+
+  @Subscription(() => Price, {
+    name: 'storeDiscountAdded',
+    filter: (payload, variables) =>
+      payload.storeDiscountAdded.storeId === variables.storeId,
+    resolve: (payload) => ({
+      ...payload.storeDiscountAdded,
+      collectedAt: new Date(payload.storeDiscountAdded.collectedAt),
+    }),
+  })
+  storeDiscountAdded(@Args('storeId', { type: () => ID }) _storeId: string) {
+    return this.pubSub.asyncIterableIterator('storeDiscountAdded');
   }
 }

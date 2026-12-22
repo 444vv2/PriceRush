@@ -3,10 +3,7 @@ import { products } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './../db';
 import { findProductIdByAlias, ensureAlias } from './product-alias';
-import {
-  normalizeProduct,
-  NormalizedProduct,
-} from './normalize-product';
+import { normalizeProduct, NormalizedProduct } from './normalize-product';
 
 const SIMILARITY_THRESHOLD = 0.5;
 

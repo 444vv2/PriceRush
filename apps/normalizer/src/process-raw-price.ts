@@ -5,6 +5,7 @@ import { db } from './db';
 import { upsertProduct } from './matching/product-matcher';
 import { detectPriceDiff } from './pricing/price-diff-detector';
 import { publishPriceEvent } from './kafka/producer';
+import { publishPriceUpdate } from './redis/publisher';
 
 async function resolveStoreId(msg: RawPriceMessage): Promise<string> {
   const [store] = await db
@@ -31,15 +32,32 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
     return;
   }
 
-  await db.insert(prices).values({
-    productId,
-    storeId,
-    price: msg.price,
-    oldPrice: msg.oldPrice ?? null,
-    isPromo: Boolean(msg.oldPrice),
-    cardRestricted: false,
-    collectedAt: new Date(msg.scrapedAt),
-  });
+  const [insertedPrice] = await db
+    .insert(prices)
+    .values({
+      productId,
+      storeId,
+      price: msg.price,
+      oldPrice: msg.oldPrice ?? null,
+      isPromo: Boolean(msg.oldPrice),
+      cardRestricted: false,
+      collectedAt: new Date(msg.scrapedAt),
+    })
+    .returning();
+
+  if (insertedPrice) {
+    await publishPriceUpdate({
+      id: insertedPrice.id,
+      productId,
+      storeId,
+      price: insertedPrice.price,
+      oldPrice: insertedPrice.oldPrice,
+      discountPercent: insertedPrice.discountPercent,
+      isPromo: insertedPrice.isPromo,
+      cardRestricted: insertedPrice.cardRestricted,
+      collectedAt: insertedPrice.collectedAt.toISOString(),
+    });
+  }
 
   await publishPriceEvent({
     productId,

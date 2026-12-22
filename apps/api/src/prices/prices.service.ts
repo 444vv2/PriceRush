@@ -1,19 +1,20 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import Redis from 'ioredis';
 import { desc, eq, sql, and } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
-import * as schema from '../../../../packages/shared-types/schema';
-import {
-  prices,
-  stores,
-  products,
-} from '../../../../packages/shared-types/schema';
+import { REDIS_CLIENT } from '../redis/redis.constants';
+import * as schema from '@pricerush/shared-types';
+import { prices, stores, products } from '@pricerush/shared-types';
 import { productSelect } from '../products/products.service';
 
 @Injectable()
 export class PricesService {
+  private readonly logger = new Logger(PricesService.name);
+
   constructor(
     @Inject(DRIZZLE) private readonly db: NodePgDatabase<typeof schema>,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
   async findByProduct(productId: string) {
@@ -40,6 +41,23 @@ export class PricesService {
   }
 
   async findDiscountsByStore(storeId: string, page = 1, limit = 20) {
+    const cacheKey = `cache:top-discounts:${storeId}`;
+    if (page === 1) {
+      try {
+        const cached = await this.redis.get(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          parsed.items = parsed.items.map((item: any) => ({
+            ...item,
+            collectedAt: new Date(item.collectedAt),
+          }));
+          return parsed;
+        }
+      } catch (err) {
+        this.logger.warn(`Redis get cache error: ${err}`);
+      }
+    }
+
     const offset = (page - 1) * limit;
     const filter = and(eq(prices.storeId, storeId), eq(prices.isPromo, true));
 
@@ -59,6 +77,16 @@ export class PricesService {
       .from(prices)
       .where(filter);
 
-    return { items, total: count };
+    const result = { items, total: count };
+
+    if (page === 1) {
+      try {
+        await this.redis.set(cacheKey, JSON.stringify(result), 'EX', 900);
+      } catch (err) {
+        this.logger.warn(`Redis set cache error: ${err}`);
+      }
+    }
+
+    return result;
   }
 }
