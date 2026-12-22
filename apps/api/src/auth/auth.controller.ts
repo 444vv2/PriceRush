@@ -17,6 +17,7 @@ import { diskStorage } from 'multer';
 import { extname } from 'path';
 import type { Request, Response } from 'express';
 import { AuthService, OAUTH_EMAIL_TAKEN } from './auth.service';
+import { safeReturnPath } from './return-path';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GoogleAuthGuard } from './google-auth.guard';
 import { GithubAuthGuard } from './github-auth.guard';
@@ -143,8 +144,7 @@ export class AuthController {
     const state = req.query.state as string | undefined;
     if (!state) return '/dashboard';
     try {
-      const decoded = Buffer.from(state, 'base64url').toString('utf-8');
-      return decoded.startsWith('/') ? decoded : '/dashboard';
+      return safeReturnPath(Buffer.from(state, 'base64url').toString('utf-8'));
     } catch {
       return '/dashboard';
     }
@@ -163,11 +163,12 @@ export class AuthController {
       }
       throw err;
     }
-    const { accessToken } = this.issueSession(user.id, res);
+    // Only the httpOnly refresh cookie is set here; the callback page exchanges
+    // it for an access token, so no token ends up in the URL, history or logs.
+    this.issueSession(user.id, res);
     const returnTo = this.decodeReturnTo(req);
 
     const redirectUrl = new URL(`${process.env.FRONTEND_URL}/auth/callback`);
-    redirectUrl.searchParams.set('accessToken', accessToken);
     redirectUrl.searchParams.set('returnTo', returnTo);
 
     res.redirect(redirectUrl.toString());
