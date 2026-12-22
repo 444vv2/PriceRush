@@ -1,61 +1,165 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
   Get,
   Post,
   Req,
   Res,
   UnauthorizedException,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { GoogleAuthGuard } from './google-auth.guard';
+import { GithubAuthGuard } from './github-auth.guard';
 import type { OAuthProfile } from './strategies/google.strategy';
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const REFRESH_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+};
+
+interface RegisterBody {
+  email: string;
+  password: string;
+  name: string;
+}
+
+interface LoginBody {
+  email: string;
+  password: string;
+}
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Get('google')
-  @UseGuards(AuthGuard('google'))
-  googleAuth() {
-  }
+  @UseGuards(GoogleAuthGuard)
+  googleAuth() {}
 
   @Get('google/callback')
-  @UseGuards(AuthGuard('google'))
+  @UseGuards(GoogleAuthGuard)
   async googleCallback(@Req() req: Request, @Res() res: Response) {
     return this.handleOAuthCallback(req, res);
   }
 
   @Get('github')
-  @UseGuards(AuthGuard('github'))
+  @UseGuards(GithubAuthGuard)
   githubAuth() {}
 
   @Get('github/callback')
-  @UseGuards(AuthGuard('github'))
+  @UseGuards(GithubAuthGuard)
   async githubCallback(@Req() req: Request, @Res() res: Response) {
     return this.handleOAuthCallback(req, res);
+  }
+
+  @Post('register')
+  async register(
+    @Body() body: RegisterBody,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const user = await this.authService.registerWithPassword(
+      body.email,
+      body.password,
+      body.name,
+    );
+    return this.issueSession(user.id, res);
+  }
+
+  @Post('login')
+  async login(
+    @Body() body: LoginBody,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const user = await this.authService.validatePasswordLogin(
+      body.email,
+      body.password,
+    );
+    return this.issueSession(user.id, res);
+  }
+
+  @Post('logout')
+  logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie(REFRESH_COOKIE_NAME, REFRESH_COOKIE_OPTIONS);
+    return { success: true };
+  }
+
+  @Post('avatar')
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(
+    FileInterceptor('avatar', {
+      storage: diskStorage({
+        destination: './uploads/avatars',
+        filename: (_req, file, callback) => {
+          const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+          callback(null, `${uniqueSuffix}${extname(file.originalname)}`);
+        },
+      }),
+      fileFilter: (_req, file, callback) => {
+        if (!file.mimetype.startsWith('image/')) {
+          callback(
+            new BadRequestException('Only image files are allowed'),
+            false,
+          );
+          return;
+        }
+        callback(null, true);
+      },
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  async uploadAvatar(
+    @Req() req: Request,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    const { userId } = req.user as { userId: string };
+    const avatarUrl = `/uploads/avatars/${file.filename}`;
+    await this.authService.updateAvatar(userId, avatarUrl);
+    return { avatarUrl };
+  }
+
+  private issueSession(userId: string, res: Response) {
+    const { accessToken, refreshToken } = this.authService.issueTokens(userId);
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
+      ...REFRESH_COOKIE_OPTIONS,
+      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
+    });
+    return { accessToken };
+  }
+
+  private decodeReturnTo(req: Request): string {
+    const state = req.query.state as string | undefined;
+    if (!state) return '/dashboard';
+    try {
+      const decoded = Buffer.from(state, 'base64url').toString('utf-8');
+      return decoded.startsWith('/') ? decoded : '/dashboard';
+    } catch {
+      return '/dashboard';
+    }
   }
 
   private async handleOAuthCallback(req: Request, res: Response) {
     const profile = req.user as OAuthProfile;
     const user = await this.authService.validateOAuthLogin(profile);
-    const { accessToken, refreshToken } = this.authService.issueTokens(user.id);
+    const { accessToken } = this.issueSession(user.id, res);
+    const returnTo = this.decodeReturnTo(req);
 
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
-    });
+    const redirectUrl = new URL(`${process.env.FRONTEND_URL}/auth/callback`);
+    redirectUrl.searchParams.set('accessToken', accessToken);
+    redirectUrl.searchParams.set('returnTo', returnTo);
 
-    res.redirect(
-      `${process.env.FRONTEND_URL}/auth/callback?accessToken=${accessToken}`,
-    );
+    res.redirect(redirectUrl.toString());
   }
 
   @Post('refresh')
@@ -67,7 +171,6 @@ export class AuthController {
     if (!token) {
       throw new UnauthorizedException('Refresh token not found');
     }
-
     let payload: { sub: string };
     try {
       payload = this.authService.verifyRefreshToken(token);
@@ -76,18 +179,7 @@ export class AuthController {
         'Refresh token not valid or expired. Please log in again.',
       );
     }
-
-    const { accessToken, refreshToken } = this.authService.issueTokens(
-      payload.sub,
-    );
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
-    });
-
-    return { accessToken };
+    return this.issueSession(payload.sub, res);
   }
 
   @Get('me')
@@ -95,14 +187,29 @@ export class AuthController {
   async me(@Req() req: Request) {
     const { userId } = req.user as { userId: string };
     const user = await this.authService.findUserById(userId);
-    if (!user) {
-      throw new UnauthorizedException();
-    }
+    if (!user) throw new UnauthorizedException();
     return {
       id: user.id,
       email: user.email,
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
+      hasPassword: Boolean(user.passwordHash),
+      telegramChatId: user.telegramChatId,
+      isTelegramLinked: Boolean(user.telegramChatId),
     };
+  }
+
+  @Post('telegram/link')
+  @UseGuards(JwtAuthGuard)
+  async createTelegramLink(@Req() req: Request) {
+    const { userId } = req.user as { userId: string };
+    return this.authService.generateTelegramLink(userId);
+  }
+
+  @Post('telegram/unlink')
+  @UseGuards(JwtAuthGuard)
+  async unlinkTelegram(@Req() req: Request) {
+    const { userId } = req.user as { userId: string };
+    return this.authService.unlinkTelegram(userId);
   }
 }

@@ -1,11 +1,39 @@
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
-import * as schema from '../../../../packages/shared-types/schema';
-import { users, oauthAccounts } from '../../../../packages/shared-types/schema';
+import * as schema from '@pricerush/shared-types';
+import {
+  users,
+  oauthAccounts,
+  telegramLinkTokens,
+} from '@pricerush/shared-types';
 import type { OAuthProfile } from './strategies/google.strategy';
+
+const SALT_ROUNDS = 10;
+const MIN_PASSWORD_LENGTH = 8;
+
+
+function assertValidCredentials(email: string, password: string) {
+  const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  if (!isValidEmail) {
+    throw new ConflictException('Invalid email');
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new ConflictException(
+      `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+    );
+  }
+}
 
 @Injectable()
 export class AuthService {
@@ -58,6 +86,68 @@ export class AuthService {
     return user;
   }
 
+  async registerWithPassword(
+    email: string,
+    password: string,
+    displayName: string,
+  ) {
+    assertValidCredentials(email, password);
+
+    const [existingUser] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+
+    if (existingUser?.passwordHash) {
+      throw new ConflictException('An account with this email already exists.');
+    }
+
+    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+    if (existingUser) {
+      const [user] = await this.db
+        .update(users)
+        .set({ passwordHash })
+        .where(eq(users.id, existingUser.id))
+        .returning();
+      return user;
+    }
+
+    const [user] = await this.db
+      .insert(users)
+      .values({ email, displayName, passwordHash })
+      .returning();
+    return user;
+  }
+
+  async validatePasswordLogin(email: string, password: string) {
+    const [user] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+
+    if (!user || !user.passwordHash) {
+      throw new UnauthorizedException(
+        user
+          ? 'This email is registered via Google or GitHub. Please continue with that provider.'
+          : 'Invalid email or password.',
+      );
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Invalid email or password.');
+    }
+
+    return user;
+  }
+
+  async updateAvatar(userId: string, avatarUrl: string) {
+    await this.db.update(users).set({ avatarUrl }).where(eq(users.id, userId));
+    return avatarUrl;
+  }
+
+
   issueTokens(userId: string) {
     const accessToken = this.jwtService.sign(
       { sub: userId },
@@ -80,4 +170,36 @@ export class AuthService {
     const [user] = await this.db.select().from(users).where(eq(users.id, id));
     return user ?? null;
   }
+
+  async generateTelegramLink(userId: string) {
+    const token = randomBytes(16).toString('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await this.db.insert(telegramLinkTokens).values({
+      userId,
+      token,
+      expiresAt,
+    });
+
+    const botName =
+      process.env.TELEGRAM_BOT_USERNAME ??
+      process.env.TELEGRAM_BOT_NAME ??
+      'PriceRushBot';
+
+    return {
+      token,
+      link: `https://t.me/${botName}?start=${token}`,
+      expiresAt,
+    };
+  }
+
+  async unlinkTelegram(userId: string) {
+    await this.db
+      .update(users)
+      .set({ telegramChatId: null })
+      .where(eq(users.id, userId));
+
+    return { success: true };
+  }
 }
+
