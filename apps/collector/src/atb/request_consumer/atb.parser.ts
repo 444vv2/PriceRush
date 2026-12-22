@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 import { RawAtbProduct } from './atb.types';
 import { lastPageNumber } from '../../crawling/pagination';
+import { parsePrice } from '../../crawling/price';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -40,25 +41,20 @@ export class AtbParser {
       const url = relativeUrl.startsWith('http')
         ? relativeUrl
         : `https://www.atbmarket.com${relativeUrl}`;
-      const externalId = relativeUrl.split('/').filter(Boolean).pop() ?? '';
+      const externalId =
+        relativeUrl.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '';
 
       const priceBox = item.find('.catalog-item__bottom > div');
 
-      const price = parseFloat(
-        priceBox
-          .find('data.product-price__top > span')
-          .text()
-          .trim()
-          .replace(',', '.')
+      const price = parsePrice(
+        priceBox.find('data.product-price__top > span').text(),
       );
 
       const oldPriceText = priceBox
         .find('data.product-price__bottom > span')
         .text()
         .trim();
-      const oldPrice = oldPriceText
-        ? parseFloat(oldPriceText.replace(',', '.'))
-        : null;
+      const oldPrice = oldPriceText ? parsePrice(oldPriceText) : null;
 
       // Badge text is like "-55% до 05.01"; only the percentage is the discount.
       const discountBadge = item
@@ -76,7 +72,8 @@ export class AtbParser {
           today,
         ) ?? undefined;
 
-      if (title && !isNaN(price)) {
+      // Without a product link there is no id or page; such cards are skipped.
+      if (title && externalId && price !== null) {
         products.push({
           externalId,
           title,

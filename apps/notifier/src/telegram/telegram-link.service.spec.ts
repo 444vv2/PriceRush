@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { TelegramLinkService, DRIZZLE_DB } from './telegram-link.service';
+import { TelegramLinkService, DRIZZLE_DB, hashLinkToken } from './telegram-link.service';
 
 describe('TelegramLinkService', () => {
   let service: TelegramLinkService;
@@ -51,6 +51,14 @@ describe('TelegramLinkService', () => {
       expect(result.expiresAt.getTime()).toBeGreaterThan(Date.now());
 
       expect(mockDb.insert).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores only the hash of the token, never the token itself', async () => {
+      const result = await service.generateLink('user-123');
+      const stored = mockDb.insert.mock.results[0].value.values.mock.calls[0][0];
+
+      expect(stored.token).toBe(hashLinkToken(result.token));
+      expect(stored.token).not.toBe(result.token);
     });
   });
 
