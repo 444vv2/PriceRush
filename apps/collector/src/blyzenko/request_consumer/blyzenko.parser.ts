@@ -35,6 +35,10 @@ export class BlyzenkoParser {
       const regular = parsePrice(item.product_price);
       const oldPrice = regular !== null && regular > price ? regular : null;
       const externalId = makeExternalId(title, description);
+      // The same item can sit in both blocks; keep its lowest promo price
+      // instead of whichever block came last.
+      const seen = byId.get(externalId);
+      if (seen && seen.price <= price) continue;
 
       byId.set(externalId, {
         externalId,

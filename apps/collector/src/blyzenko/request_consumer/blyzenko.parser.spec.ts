@@ -68,6 +68,16 @@ describe('BlyzenkoParser', () => {
     expect(product.oldPrice).toBe(1299.99);
   });
 
+  it('keeps the lower price when the same item is in both blocks', () => {
+    const kiwi = page.acf.sale![0];
+    const products = new BlyzenkoParser().parse({
+      acf: { sale: [kiwi], sale_suddenly: [{ ...kiwi, sale_price: '69.99' }] },
+    } as BlyzenkoPromotionsPage);
+
+    expect(products).toHaveLength(1);
+    expect(products[0].price).toBe(69.99);
+  });
+
   it('tolerates an empty block (ACF returns false)', () => {
     expect(
       new BlyzenkoParser().parse({ acf: { sale: false, sale_suddenly: [] } }),
