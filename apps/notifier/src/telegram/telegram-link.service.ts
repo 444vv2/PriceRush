@@ -9,6 +9,13 @@ import process from 'process';
 
 export const DRIZZLE_DB = 'DRIZZLE_DB';
 
+/**
+ * Only this hash is stored, so a copy of the database cannot be used to
+ * redeem a link. Must match the hashing in apps/api auth.service.
+ */
+export const hashLinkToken = (token: string) =>
+  crypto.createHash('sha256').update(token).digest('hex');
+
 export interface TelegramLinkResult {
   success: boolean;
   message: string;
@@ -45,7 +52,7 @@ export class TelegramLinkService {
 
     await this.db.insert(telegramLinkTokens).values({
       userId,
-      token,
+      token: hashLinkToken(token),
       expiresAt,
     });
 
@@ -79,11 +86,11 @@ export class TelegramLinkService {
     const [record] = await this.db
       .select()
       .from(telegramLinkTokens)
-      .where(eq(telegramLinkTokens.token, token))
+      .where(eq(telegramLinkTokens.token, hashLinkToken(token)))
       .limit(1);
 
     if (!record) {
-      this.logger.warn(`Invalid Telegram link token attempt: ${token}`);
+      this.logger.warn(`Invalid Telegram link token from chat ${stringChatId}`);
       return {
         success: false,
         message:
@@ -93,7 +100,7 @@ export class TelegramLinkService {
     }
 
     if (record.usedAt) {
-      this.logger.warn(`Attempt to use already redeemed token: ${token}`);
+      this.logger.warn(`Already redeemed link token from chat ${stringChatId}`);
       return {
         success: false,
         message:
@@ -104,7 +111,7 @@ export class TelegramLinkService {
 
     const now = new Date();
     if (new Date(record.expiresAt) < now) {
-      this.logger.warn(`Expired Telegram link token attempt: ${token}`);
+      this.logger.warn(`Expired link token from chat ${stringChatId}`);
       return {
         success: false,
         message:

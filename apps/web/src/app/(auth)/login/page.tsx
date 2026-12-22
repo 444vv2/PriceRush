@@ -4,7 +4,18 @@ import { CredentialsForm } from "@/features/auth/components/CredentialsForm";
 import { OAuthButtons } from "@/features/auth/components/OAuthButtons";
 import { Divider } from "@/components/ui/Divider";
 
-export default function LoginPage() {
+const ERRORS: Record<string, string> = {
+  account_exists:
+    "An account with this email already exists. Sign in the way you signed up.",
+};
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+
   return (
     <AuthCard
       title="Login"
@@ -22,6 +33,11 @@ export default function LoginPage() {
       }
     >
       <div className="flex flex-col gap-6">
+        {error && ERRORS[error] && (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {ERRORS[error]}
+          </p>
+        )}
         <CredentialsForm mode="login" />
 
         <Divider />

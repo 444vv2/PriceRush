@@ -1,12 +1,7 @@
 import * as cheerio from 'cheerio';
 import { RawRukavychkaProduct } from './rukavychka.types';
 import { lastPageNumber } from '../../crawling/pagination';
-
-function parsePrice(text: string): number | null {
-  const cleaned = text.replace(/[^\d,.]/g, '').replace(',', '.');
-  const value = parseFloat(cleaned);
-  return isNaN(value) ? null : value;
-}
+import { parsePrice } from '../../crawling/price';
 
 export class RukavychkaParser {
   parse(html: string): RawRukavychkaProduct[] {
