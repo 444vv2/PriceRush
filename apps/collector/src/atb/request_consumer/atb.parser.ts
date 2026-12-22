@@ -19,7 +19,8 @@ export class AtbParser {
       const url = relativeUrl.startsWith('http')
         ? relativeUrl
         : `https://www.atbmarket.com${relativeUrl}`;
-      const externalId = relativeUrl.split('/').filter(Boolean).pop() ?? '';
+      const externalId =
+        relativeUrl.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '';
 
       const priceBox = item.find('.catalog-item__bottom > div');
 
@@ -42,7 +43,8 @@ export class AtbParser {
 
       const imageUrl = item.find('.catalog-item__img').attr('src');
 
-      if (title && price !== null) {
+      // Without a product link there is no id or page; such cards are skipped.
+      if (title && externalId && price !== null) {
         products.push({
           externalId,
           title,

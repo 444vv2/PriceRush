@@ -146,4 +146,16 @@ describe('AtbParser', () => {
       'https://src.zakaz.atbmarket.com/cache/photos/68881/catalog_list_68881.jpg',
     );
   });
+  it('skips cards without a product link', () => {
+    const html = `
+      <article class="catalog-item">
+        <div class="catalog-item__title"><a>Хліб</a></div>
+        <div class="catalog-item__bottom"><div>
+          <data class="product-price__top"><span>19.<span>90</span></span></data>
+        </div></div>
+      </article>`;
+
+    expect(parser.parse(html)).toEqual([]);
+  });
+
 });

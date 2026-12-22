@@ -2,9 +2,10 @@ import * as cheerio from 'cheerio';
 import { RawSilpoProduct } from './silpo.types';
 import { parsePrice } from '../../crawling/price';
 
+/** "/product/name-739881", also with a trailing slash, query or hash -> "739881". */
 function extractExternalId(href: string): string {
-  const match = href.match(/-(\d+)$/);
-  return match ? match[1] : '';
+  const path = href.split(/[?#]/)[0].replace(/\/+$/, '');
+  return path.match(/-(\d+)$/)?.[1] ?? '';
 }
 
 export class SilpoParser {
