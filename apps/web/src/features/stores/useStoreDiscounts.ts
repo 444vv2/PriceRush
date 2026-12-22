@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getStoreDiscounts } from "./api";
+import { getStoreDiscounts, type StoreDiscountsFilter } from "./api";
 import type { Price } from "@/features/catalog/types";
 import { subscribeGraphQL } from "@/lib/subscription-client";
 
@@ -47,37 +47,47 @@ interface UseStoreDiscountsResult {
   goToPreviousPage: () => void;
 }
 
-export function useStoreDiscounts(storeId: string): UseStoreDiscountsResult {
-  const [page, setPage] = useState(1);
+export function useStoreDiscounts(
+  storeId: string,
+  filter: StoreDiscountsFilter = {},
+  isFiltered = false,
+): UseStoreDiscountsResult {
+  const filterKey = JSON.stringify(filter);
+  // A new filter starts again from page 1 without an extra render-and-fetch.
+  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const setPage = (update: (prev: number) => number) =>
+    setPageState({ key: filterKey, page: update(page) });
   const [items, setItems] = useState<Price[]>([]);
   const [total, setTotal] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Loading = the response for the current request has not arrived yet.
+  const requestKey = `${storeId}|${filterKey}|${page}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const isLoading = loadedKey !== requestKey && failedKey !== requestKey;
+  const error =
+    failedKey === requestKey ? "Cannot load discounts for this store." : null;
 
   useEffect(() => {
     let isMounted = true;
-    setIsLoading(true);
 
-    getStoreDiscounts(storeId, page, PAGE_SIZE)
+    getStoreDiscounts(storeId, page, PAGE_SIZE, JSON.parse(filterKey))
       .then((discountPage) => {
         if (!isMounted) return;
         setItems(discountPage.items);
         setTotal(discountPage.total);
+        setLoadedKey(requestKey);
       })
       .catch(() => {
-        if (isMounted) {
-          setError("Cannot load discounts for this store.");
-        }
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (isMounted) setFailedKey(requestKey);
       });
 
     const unsubscribe = subscribeGraphQL<{ storeDiscountAdded: Price }>(
       STORE_DISCOUNT_ADDED_SUBSCRIPTION,
       { storeId },
       (data) => {
-        if (!isMounted || !data.storeDiscountAdded) return;
+        // A live promo may not match the active filters, so it is not inserted.
+        if (!isMounted || !data.storeDiscountAdded || isFiltered) return;
 
         const newDiscount = data.storeDiscountAdded;
         setItems((prev) => {
@@ -101,7 +111,7 @@ export function useStoreDiscounts(storeId: string): UseStoreDiscountsResult {
       isMounted = false;
       unsubscribe();
     };
-  }, [storeId, page]);
+  }, [storeId, page, filterKey, isFiltered, requestKey]);
 
 
   const goToNextPage = () => {

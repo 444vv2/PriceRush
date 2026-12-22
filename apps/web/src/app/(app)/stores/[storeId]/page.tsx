@@ -1,11 +1,17 @@
 "use client";
 
+import { Suspense } from "react";
 import { useParams } from "next/navigation";
 import { useStoreDiscounts } from "@/features/stores/useStoreDiscounts";
+import { useStoreFacets } from "@/features/stores/useStoreFacets";
+import { useStoreFilters } from "@/features/stores/useStoreFilters";
 import { DiscountProductCard } from "@/features/stores/components/DiscountProductCard";
+import { StoreSideFilters, StoreToolbar } from "@/features/stores/components/StoreFilters";
 
-export default function StoreDiscountsPage() {
+function StoreDiscounts() {
   const params = useParams<{ storeId: string }>();
+  const { filter, update, reset, isActive } = useStoreFilters();
+  const facets = useStoreFacets(params.storeId);
   const {
     items,
     total,
@@ -15,15 +21,7 @@ export default function StoreDiscountsPage() {
     error,
     goToNextPage,
     goToPreviousPage,
-  } = useStoreDiscounts(params.storeId);
-
-  if (isLoading) {
-    return <p className="p-6 text-sm text-gray-500">Loading…</p>;
-  }
-
-  if (error) {
-    return <p className="p-6 text-sm text-red-600">{error}</p>;
-  }
+  } = useStoreDiscounts(params.storeId, filter, isActive);
 
   return (
     <div className="space-y-6 p-6">
@@ -35,36 +33,69 @@ export default function StoreDiscountsPage() {
         </span>
       </div>
 
+      <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+        <aside className="order-2 lg:order-1">
+          <StoreSideFilters
+            filter={filter}
+            update={update}
+            facets={facets}
+            isActive={isActive}
+            reset={reset}
+          />
+        </aside>
 
-      {items.length === 0 ? (
-        <p className="text-sm text-gray-500">There are no active discounts at the moment.</p>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {items.map((entry) => (
-            <DiscountProductCard key={entry.id} entry={entry} />
-          ))}
+        <div className="order-1 space-y-4 lg:order-2">
+          <StoreToolbar filter={filter} update={update} facets={facets} />
+
+          {error && <p className="text-sm text-red-600">{error}</p>}
+
+          {!error && !isLoading && items.length === 0 && (
+            <p className="text-sm text-gray-500">
+              {isActive
+                ? "Нічого не знайдено за цими фільтрами."
+                : "There are no active discounts at the moment."}
+            </p>
+          )}
+
+          <div
+            className={`grid gap-3 2xl:grid-cols-2 ${isLoading ? "opacity-50" : ""}`}
+            aria-busy={isLoading}
+          >
+            {items.map((entry) => (
+              <DiscountProductCard key={entry.id} entry={entry} />
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between text-sm">
+            <button
+              type="button"
+              onClick={goToPreviousPage}
+              disabled={page === 1}
+              className="text-gray-500 disabled:opacity-30"
+            >
+              ← Back
+            </button>
+            <span className="text-gray-400">Total: {total}</span>
+            <button
+              type="button"
+              onClick={goToNextPage}
+              disabled={page * pageSize >= total}
+              className="text-gray-500 disabled:opacity-30"
+            >
+              Next →
+            </button>
+          </div>
         </div>
-      )}
-
-      <div className="flex items-center justify-between text-sm">
-        <button
-          type="button"
-          onClick={goToPreviousPage}
-          disabled={page === 1}
-          className="text-gray-500 disabled:opacity-30"
-        >
-          ← Back
-        </button>
-        <span className="text-gray-400">Total: {total}</span>
-        <button
-          type="button"
-          onClick={goToNextPage}
-          disabled={page * pageSize >= total}
-          className="text-gray-500 disabled:opacity-30"
-        >
-          Next →
-        </button>
       </div>
     </div>
+  );
+}
+
+// useSearchParams needs a Suspense boundary in the App Router.
+export default function StoreDiscountsPage() {
+  return (
+    <Suspense fallback={<p className="p-6 text-sm text-gray-500">Loading…</p>}>
+      <StoreDiscounts />
+    </Suspense>
   );
 }

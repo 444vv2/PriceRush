@@ -11,6 +11,8 @@ export interface Product {
   name: string;
   brand: string | null;
   category: string | null;
+  /** One of PRODUCT_TYPES; only requested by the store page. */
+  type?: string;
   imageUrl: string | null;
   barcode: string | null;
 }
@@ -23,6 +25,8 @@ export interface Price {
   isPromo: boolean;
   cardRestricted: boolean;
   collectedAt: string;
+  /** Last day of the promo, YYYY-MM-DD. */
+  validUntil?: string | null;
   store: Store;
   product: Product;
 }
