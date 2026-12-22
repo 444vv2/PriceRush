@@ -4,6 +4,7 @@ import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './../db';
 import { findProductIdByAlias, ensureAlias } from './product-alias';
 import { normalizeProduct, NormalizedProduct } from './normalize-product';
+import { fixHomoglyphs } from './title-compat';
 
 const SIMILARITY_THRESHOLD = 0.5;
 
@@ -104,7 +105,7 @@ export async function upsertProduct(
   const [created] = await db
     .insert(products)
     .values({
-      canonicalName: msg.rawName,
+      canonicalName: fixHomoglyphs(msg.rawName),
       barcode: msg.barcode ?? null,
       category: msg.category ?? null,
       imageUrl: msg.imageUrl ?? null,
