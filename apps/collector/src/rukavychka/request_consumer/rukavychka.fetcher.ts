@@ -1,38 +1,41 @@
-import axios from 'axios';
+import { Injectable } from '@nestjs/common';
+import { CheerioCrawler } from 'crawlee';
+import { crawlerDefaults } from '../../crawling/crawler-defaults';
 import { RukavychkaParser } from './rukavychka.parser';
 import { RawRukavychkaProduct } from './rukavychka.types';
 
-const BASE_URL = 'https://market.rukavychka.ua';
-const USER_AGENT = 'PriceRushBot/1.0+github.com/444vv2/PriceRush';
-const MAX_PAGES = 100;
+const SPECIALS_URL = 'https://market.rukavychka.ua/specials/';
+const MAX_PAGES = 200;
 
+const pageUrl = (page: number) =>
+  page > 1 ? `${SPECIALS_URL}?page=${page}` : SPECIALS_URL;
+
+@Injectable()
 export class RukavychkaFetcher {
-  private parser = new RukavychkaParser();
-
-  private async fetchHtml(url: string): Promise<string> {
-    const { data } = await axios.get(url, {
-      headers: { 'User-Agent': USER_AGENT },
-      timeout: 10_000,
-    });
-    return data;
-  }
+  constructor(private readonly parser: RukavychkaParser) {}
 
   async fetchAll(): Promise<RawRukavychkaProduct[]> {
-    const all: RawRukavychkaProduct[] = [];
-    let page = 1;
+    const byId = new Map<string, RawRukavychkaProduct>();
 
-    while (page <= MAX_PAGES) {
-      const url = `${BASE_URL}/specials/${page > 1 ? `?page=${page}` : ''}`;
-      const html = await this.fetchHtml(url);
-      const products = this.parser.parse(html);
+    const crawler = new CheerioCrawler({
+      ...crawlerDefaults(),
+      requestHandler: async ({ request, body, addRequests }) => {
+        const html = body.toString();
+        for (const product of this.parser.parse(html)) {
+          byId.set(product.externalId, product);
+        }
 
-      if (products.length === 0) break;
+        // Page 1 knows the page count, so the rest are queued at once and fetched concurrently.
+        if (request.userData.first) {
+          const last = Math.min(this.parser.parseLastPage(html), MAX_PAGES);
+          await addRequests(
+            Array.from({ length: last - 1 }, (_, i) => pageUrl(i + 2)),
+          );
+        }
+      },
+    });
 
-      all.push(...products);
-      page++;
-      await new Promise((r) => setTimeout(r, 500));
-    }
-
-    return all;
+    await crawler.run([{ url: pageUrl(1), userData: { first: true } }]);
+    return [...byId.values()];
   }
 }
