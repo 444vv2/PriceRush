@@ -17,6 +17,8 @@ const SORT_LABELS: Record<StoreDiscountSort, string> = {
 };
 
 const DISCOUNTS = [20, 30, 50];
+// Fixed top of the price slider; the right end means "no upper limit".
+const PRICE_SLIDER_MAX = 10_000;
 
 interface FiltersProps {
   filter: StoreDiscountsFilter;
@@ -114,11 +116,11 @@ export function StoreSideFilters({
   reset,
 }: FiltersProps & { facets: StoreFacets | null; isActive: boolean; reset: () => void }) {
   const min = Number(facets?.minPrice ?? 0);
-  const max = Number(facets?.maxPrice ?? 0);
+  const max = PRICE_SLIDER_MAX;
 
   return (
     <div className="space-y-6">
-      {max > min && (
+      {facets && max > min && (
         <section className="space-y-2">
           <h3 className="text-sm font-medium">Ціна</h3>
           <PriceRangeSlider

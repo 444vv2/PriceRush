@@ -78,7 +78,7 @@ export function PriceRangeSlider({ min, max, value, onChange }: PriceRangeSlider
       </div>
       <div className="flex justify-between text-xs text-gray-500">
         <span>{from.toFixed(2)} грн</span>
-        <span>{to.toFixed(2)} грн</span>
+        <span>{to >= max ? `${max.toLocaleString("uk-UA")}+` : to.toFixed(2)} грн</span>
       </div>
     </div>
   );
