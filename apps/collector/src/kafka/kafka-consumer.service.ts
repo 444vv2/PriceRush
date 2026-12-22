@@ -1,6 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Consumer, Kafka } from 'kafkajs';
 
+const HEARTBEAT_INTERVAL_MS = 5_000;
+
 type MessageHandler = (value: Buffer) => Promise<void>;
 
 @Injectable()
@@ -21,12 +23,21 @@ export class KafkaConsumerService implements OnModuleDestroy {
     await this.consumer.subscribe({ topic });
 
     await this.consumer.run({
-      eachMessage: async ({ message }) => {
+      eachMessage: async ({ message, heartbeat }) => {
         if (!message.value) return;
+        // A crawl can run for minutes; without heartbeats the broker evicts
+        // the consumer after sessionTimeout and redelivers the same request.
+        const keepAlive = setInterval(() => {
+          heartbeat().catch((err) =>
+            this.logger.warn(`Heartbeat failed: ${err.message}`),
+          );
+        }, HEARTBEAT_INTERVAL_MS);
         try {
           await handler(message.value);
         } catch (err) {
           this.logger.error(`Failed to handle message on ${topic}:`, err);
+        } finally {
+          clearInterval(keepAlive);
         }
       },
     });

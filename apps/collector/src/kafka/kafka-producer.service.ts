@@ -3,6 +3,8 @@ import { Kafka, Producer } from 'kafkajs';
 import { KAFKA_TOPICS } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
 
+const PUBLISH_CHUNK_SIZE = 500;
+
 @Injectable()
 export class KafkaProducerService implements OnModuleDestroy {
   private readonly logger = new Logger(KafkaProducerService.name);
@@ -27,13 +29,16 @@ export class KafkaProducerService implements OnModuleDestroy {
   async publishRawPrices(messages: RawPriceMessage[]): Promise<void> {
     await this.ensureConnected();
 
-    await this.producer.send({
-      topic: KAFKA_TOPICS.RAW_PRICES,
-      messages: messages.map((msg) => ({
-        key: `${msg.storeChain}:${msg.barcode ?? msg.rawName}`,
-        value: JSON.stringify(msg),
-      })),
-    });
+    // One send per chunk keeps each record batch under the broker's 1 MB limit.
+    for (let i = 0; i < messages.length; i += PUBLISH_CHUNK_SIZE) {
+      await this.producer.send({
+        topic: KAFKA_TOPICS.RAW_PRICES,
+        messages: messages.slice(i, i + PUBLISH_CHUNK_SIZE).map((msg) => ({
+          key: `${msg.storeChain}:${msg.barcode ?? msg.rawName}`,
+          value: JSON.stringify(msg),
+        })),
+      });
+    }
 
     this.logger.log(`Published ${messages.length} messages to raw-prices`);
   }
