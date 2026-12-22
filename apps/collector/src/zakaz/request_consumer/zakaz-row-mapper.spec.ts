@@ -34,6 +34,7 @@ describe('zakaz toRawPriceMessage', () => {
       imageUrl: 'https://img.zakaz.ua/cheese.jpg',
       sourceUrl:
         'https://auchan.zakaz.ua/uk/products/sir-komo-150g--04820039802408/',
+      validUntil: '2026-12-22',
     });
   });
 
@@ -45,5 +46,15 @@ describe('zakaz toRawPriceMessage', () => {
 
     expect(msg.rawName).toBe('Апельсин, 1 кг');
     expect(msg.barcode).toBeUndefined();
+  });
+
+  it('has no validUntil without an active discount or with a malformed date', () => {
+    const noDiscount = product({});
+    noDiscount.discount = { ...noDiscount.discount, status: false };
+    const badDate = product({});
+    badDate.discount = { ...badDate.discount, due_date: '22.12.2026' };
+
+    expect(toRawPriceMessage(noDiscount, 'AUCHAN').validUntil).toBeUndefined();
+    expect(toRawPriceMessage(badDate, 'AUCHAN').validUntil).toBeUndefined();
   });
 });
