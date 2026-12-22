@@ -17,6 +17,12 @@ function parsePrice(text: string | undefined): number | null {
   return isNaN(value) ? null : value;
 }
 
+/** "22/12/2026" -> "2026-12-22"; null for anything else. */
+function toIsoDate(text: string | undefined): string | null {
+  const match = (text ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
+}
+
 function imageUrl(image: BlyzenkoPromoItem['image_product']): string | null {
   if (typeof image === 'string') return image || null;
   return (image && image.url) || null;
@@ -50,6 +56,7 @@ export class BlyzenkoParser {
           ? Math.round((1 - price / oldPrice) * 100)
           : null,
         imageUrl: imageUrl(item.image_product),
+        validUntil: toIsoDate(item.sale_period_to),
       });
     }
 

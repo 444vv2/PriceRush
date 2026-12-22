@@ -45,6 +45,7 @@ describe('BlyzenkoParser', () => {
       oldPrice: 99.99,
       discountPercent: 25,
       imageUrl: 'https://blyzenko.ua/wp-content/uploads/2026/12/kivi-foto.png',
+      validUntil: '2026-12-22',
     });
     expect(products[0].externalId).toMatch(/^[0-9a-f]{16}$/);
   });
@@ -55,6 +56,14 @@ describe('BlyzenkoParser', () => {
       discountPercent: null,
       imageUrl: null,
     });
+  });
+
+  it('has no validUntil when the end date is not DD/MM/YYYY', () => {
+    const [product] = new BlyzenkoParser().parse({
+      acf: { sale: [{ ...page.acf.sale![0], sale_period_to: '' }] },
+    } as BlyzenkoPromotionsPage);
+
+    expect(product.validUntil).toBeNull();
   });
 
   it('tolerates an empty block (ACF returns false)', () => {
