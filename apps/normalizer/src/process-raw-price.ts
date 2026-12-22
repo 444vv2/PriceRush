@@ -4,6 +4,7 @@ import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './db';
 import { upsertProduct } from './matching/product-matcher';
 import { detectPriceDiff } from './pricing/price-diff-detector';
+import { discountPercent } from './pricing/discount-percent';
 import { publishPriceEvent } from './kafka/producer';
 import { publishPriceUpdate } from './redis/publisher';
 
@@ -39,6 +40,7 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
       storeId,
       price: msg.price,
       oldPrice: msg.oldPrice ?? null,
+      discountPercent: discountPercent(msg.price, msg.oldPrice),
       isPromo: Boolean(msg.oldPrice),
       cardRestricted: false,
       collectedAt: new Date(msg.scrapedAt),
