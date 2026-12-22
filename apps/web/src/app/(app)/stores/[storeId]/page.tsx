@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { useStoreDiscounts } from "@/features/stores/useStoreDiscounts";
 import { useStoreFacets } from "@/features/stores/useStoreFacets";
@@ -12,16 +12,24 @@ function StoreDiscounts() {
   const params = useParams<{ storeId: string }>();
   const { filter, update, reset, isActive } = useStoreFilters();
   const facets = useStoreFacets(params.storeId);
-  const {
-    items,
-    total,
-    page,
-    pageSize,
-    isLoading,
-    error,
-    goToNextPage,
-    goToPreviousPage,
-  } = useStoreDiscounts(params.storeId, filter, isActive);
+  const { items, total, isLoading, error, hasMore, loadMore } = useStoreDiscounts(
+    params.storeId,
+    filter,
+    isActive,
+  );
+
+  // Load the next page when the end of the list scrolls into view.
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => entry.isIntersecting && loadMore(),
+      { rootMargin: "400px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadMore]);
 
   return (
     <div className="space-y-6 p-6">
@@ -57,33 +65,27 @@ function StoreDiscounts() {
             </p>
           )}
 
-          <div
-            className={`grid gap-3 2xl:grid-cols-2 ${isLoading ? "opacity-50" : ""}`}
-            aria-busy={isLoading}
-          >
+          {total > 0 && (
+            <p className="text-xs text-gray-400">Знайдено товарів: {total}</p>
+          )}
+
+          <div className="grid gap-3 2xl:grid-cols-2" aria-busy={isLoading}>
             {items.map((entry) => (
               <DiscountProductCard key={entry.id} entry={entry} />
             ))}
           </div>
 
-          <div className="flex items-center justify-between text-sm">
-            <button
-              type="button"
-              onClick={goToPreviousPage}
-              disabled={page === 1}
-              className="text-gray-500 disabled:opacity-30"
-            >
-              ← Back
-            </button>
-            <span className="text-gray-400">Total: {total}</span>
-            <button
-              type="button"
-              onClick={goToNextPage}
-              disabled={page * pageSize >= total}
-              className="text-gray-500 disabled:opacity-30"
-            >
-              Next →
-            </button>
+          <div ref={sentinel} className="flex justify-center py-4 text-sm text-gray-400">
+            {isLoading && items.length > 0 && "Завантаження…"}
+            {!isLoading && hasMore && (
+              <button
+                type="button"
+                onClick={loadMore}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-gray-600 hover:border-green-500"
+              >
+                Показати ще
+              </button>
+            )}
           </div>
         </div>
       </div>

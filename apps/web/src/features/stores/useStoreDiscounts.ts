@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getStoreDiscounts, type StoreDiscountsFilter } from "./api";
 import type { Price } from "@/features/catalog/types";
 import { subscribeGraphQL } from "@/lib/subscription-client";
@@ -39,27 +39,25 @@ const PAGE_SIZE = 20;
 interface UseStoreDiscountsResult {
   items: Price[];
   total: number;
-  page: number;
-  pageSize: number;
   isLoading: boolean;
   error: string | null;
-  goToNextPage: () => void;
-  goToPreviousPage: () => void;
+  hasMore: boolean;
+  loadMore: () => void;
 }
 
+/** Store promos for the given filter, loaded page by page as the user scrolls. */
 export function useStoreDiscounts(
   storeId: string,
   filter: StoreDiscountsFilter = {},
   isFiltered = false,
 ): UseStoreDiscountsResult {
   const filterKey = JSON.stringify(filter);
-  // A new filter starts again from page 1 without an extra render-and-fetch.
+  // Pages loaded so far; a new filter starts again from page 1.
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
-  const setPage = (update: (prev: number) => number) =>
-    setPageState({ key: filterKey, page: update(page) });
   const [items, setItems] = useState<Price[]>([]);
   const [total, setTotal] = useState(0);
+
   // Loading = the response for the current request has not arrived yet.
   const requestKey = `${storeId}|${filterKey}|${page}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
@@ -74,7 +72,12 @@ export function useStoreDiscounts(
     getStoreDiscounts(storeId, page, PAGE_SIZE, JSON.parse(filterKey))
       .then((discountPage) => {
         if (!isMounted) return;
-        setItems(discountPage.items);
+        setItems((prev) => {
+          if (page === 1) return discountPage.items;
+          // A live insert may already have brought an item onto the list.
+          const seen = new Set(prev.map((item) => item.id));
+          return [...prev, ...discountPage.items.filter((item) => !seen.has(item.id))];
+        });
         setTotal(discountPage.total);
         setLoadedKey(requestKey);
       })
@@ -82,54 +85,36 @@ export function useStoreDiscounts(
         if (isMounted) setFailedKey(requestKey);
       });
 
-    const unsubscribe = subscribeGraphQL<{ storeDiscountAdded: Price }>(
+    return () => {
+      isMounted = false;
+    };
+  }, [storeId, page, filterKey, requestKey]);
+
+  useEffect(() => {
+    // A live promo may not match the active filters, so it is not inserted.
+    if (isFiltered) return;
+    return subscribeGraphQL<{ storeDiscountAdded: Price }>(
       STORE_DISCOUNT_ADDED_SUBSCRIPTION,
       { storeId },
       (data) => {
-        // A live promo may not match the active filters, so it is not inserted.
-        if (!isMounted || !data.storeDiscountAdded || isFiltered) return;
-
         const newDiscount = data.storeDiscountAdded;
+        if (!newDiscount) return;
         setItems((prev) => {
           const index = prev.findIndex((item) => item.id === newDiscount.id);
-          if (index >= 0) {
-            const next = [...prev];
-            next[index] = newDiscount;
-            return next;
-          }
-          if (page === 1) {
-            return [newDiscount, ...prev.slice(0, PAGE_SIZE - 1)];
-          }
-          return prev;
+          if (index < 0) return [newDiscount, ...prev];
+          const next = [...prev];
+          next[index] = newDiscount;
+          return next;
         });
-
         setTotal((prev) => prev + 1);
       },
     );
+  }, [storeId, isFiltered]);
 
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
-  }, [storeId, page, filterKey, isFiltered, requestKey]);
+  const hasMore = items.length < total;
+  const loadMore = useCallback(() => {
+    if (!isLoading && hasMore) setPageState({ key: filterKey, page: page + 1 });
+  }, [isLoading, hasMore, filterKey, page]);
 
-
-  const goToNextPage = () => {
-    if (page * PAGE_SIZE < total) setPage((prev) => prev + 1);
-  };
-
-  const goToPreviousPage = () => {
-    setPage((prev) => Math.max(1, prev - 1));
-  };
-
-  return {
-    items,
-    total,
-    page,
-    pageSize: PAGE_SIZE,
-    isLoading,
-    error,
-    goToNextPage,
-    goToPreviousPage,
-  };
+  return { items, total, isLoading, error, hasMore, loadMore };
 }
