@@ -130,7 +130,7 @@ export class PricesService {
     }
     if (filter.endingSoon) {
       conditions.push(
-        sql`${prices.validUntil} between current_date and current_date + ${ENDING_SOON_DAYS}`,
+        sql`${prices.validUntil} between current_date and current_date + ${ENDING_SOON_DAYS}::int`,
       );
     }
     const where = and(...conditions);
