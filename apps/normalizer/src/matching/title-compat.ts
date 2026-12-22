@@ -14,3 +14,57 @@ export function fixHomoglyphs(text: string): string {
       : word,
   );
 }
+
+const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(%|шт|кг|г|мл|л)(?!\p{L})/gu;
+const TO_GRAMS: Record<string, number> = { кг: 1000, г: 1, л: 1000, мл: 1 };
+// Packaging and filler words that retailers add or drop at will.
+const IGNORED_WORDS = new Set(['пет', 'пак', 'упак', 'вак', 'тм', 'акція', 'новинка']);
+
+type QuantityKind = 'percent' | 'pieces' | 'weight';
+
+function quantities(title: string): Record<QuantityKind, Set<number>> {
+  const found = { percent: new Set<number>(), pieces: new Set<number>(), weight: new Set<number>() };
+  for (const [, raw, unit] of title.matchAll(QUANTITY)) {
+    const value = Number(raw.replace(',', '.'));
+    if (unit === '%') found.percent.add(value);
+    else if (unit === 'шт') found.pieces.add(value);
+    else found.weight.add(Math.round(value * TO_GRAMS[unit]));
+  }
+  return found;
+}
+
+function words(title: string): string[] {
+  const text = title.replace(QUANTITY, ' ');
+  return [...new Set(text.match(/\p{L}{3,}/gu) ?? [])].filter(
+    (w) => !IGNORED_WORDS.has(w),
+  );
+}
+
+// "паст" and "пастеризоване" are the same word abbreviated by another chain.
+const sameWord = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
+
+/**
+ * False when two titles describe different products: a different fat %,
+ * piece count or weight, or both sides carrying a word the other lacks
+ * ("Йогурт Вишня" vs "Йогурт Персик", "Гауда" vs "Едам").
+ */
+export function titlesCompatible(a: string, b: string): boolean {
+  const left = fixHomoglyphs(a).toLowerCase();
+  const right = fixHomoglyphs(b).toLowerCase();
+
+  const qa = quantities(left);
+  const qb = quantities(right);
+  for (const kind of ['percent', 'pieces', 'weight'] as const) {
+    if (qa[kind].size && qb[kind].size) {
+      const sa = [...qa[kind]].sort().join();
+      const sb = [...qb[kind]].sort().join();
+      if (sa !== sb) return false;
+    }
+  }
+
+  const wa = words(left);
+  const wb = words(right);
+  const onlyLeft = wa.filter((w) => !wb.some((v) => sameWord(w, v)));
+  const onlyRight = wb.filter((w) => !wa.some((v) => sameWord(w, v)));
+  return onlyLeft.length === 0 || onlyRight.length === 0;
+}

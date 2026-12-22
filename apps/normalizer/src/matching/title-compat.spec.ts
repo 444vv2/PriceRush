@@ -1,4 +1,4 @@
-import { fixHomoglyphs } from './title-compat';
+import { fixHomoglyphs, titlesCompatible } from './title-compat';
 
 describe('fixHomoglyphs', () => {
   it('replaces Latin look-alikes inside Cyrillic words', () => {
@@ -14,3 +14,28 @@ describe('fixHomoglyphs', () => {
     );
   });
 });
+
+// Pairs below are real merges found in the database.
+describe('titlesCompatible', () => {
+  it.each([
+    ['ЙОГУРТ ВИШНЯ 2.5% 290Г ДОЛЬЧЕ', 'ЙОГУРТ ПЕРСИК 2.5% 290Г ДОЛЬЧЕ'],
+    ['МОЛОКО УЛЬТРАПАСТЕРИЗОВАНЕ 1% 900Г ТРАДИЦІЯ', 'МОЛОКО УЛЬТРАПАСТЕРИЗОВАНЕ 2.5% 900Г ТРАДИЦІЯ'],
+    ['Молоко Паст 2.5% Пет 870Г Радимо', 'Ряжанка 2.5% Пет 870Г Радимо'],
+    ['Сир Mlekpol Гауда нарізаний 45% 150г', 'Сир Mlekpol Едам нарізаний 45% 150г'],
+    ['Сир Bergader Камамбер 51% 150г', 'Сир Bergader Брі 51% 150г'],
+    ['Бритви одноразові чоловічі Gillette Blue 3 Comfort 3шт', 'Бритви одноразові чоловічі Gillette Blue 3 Comfort 12шт'],
+    ['Сир Kaserei Champignon Cambozola Classic 70%, 1 кг', 'Сир Kaserei Champignon Dorblu Classic 50%, 1 кг'],
+  ])('rejects %s ~ %s', (a, b) => {
+    expect(titlesCompatible(a, b)).toBe(false);
+  });
+
+  it.each([
+    ['ЙОГУРТ БІЛИЙ ГУСТИЙ 1.6% 300Г МОЛОКІЯ', 'Йогурт Молокія білий 1,6% 300г'],
+    ['Молоко Паст 2.5% Пет 870Г Радимо', 'Молоко Радимо пастеризоване 2,5% 870г'],
+    ['Кока-Кола 0.5л', 'Кока-Кола 500мл'],
+    ['Пивo 0,48 л Львівськe Різдвянe тeмнe ж/б', 'Пиво Львівське Різдвяне темне 0.48л'],
+  ])('accepts %s ~ %s', (a, b) => {
+    expect(titlesCompatible(a, b)).toBe(true);
+  });
+});
+
