@@ -57,6 +57,17 @@ describe('BlyzenkoParser', () => {
     });
   });
 
+  it('reads prices with a space as the thousands separator', () => {
+    const [product] = new BlyzenkoParser().parse({
+      acf: {
+        sale: [{ ...page.acf.sale![0], product_price: '1 299,99', sale_price: '1 099,99' }],
+      },
+    } as BlyzenkoPromotionsPage);
+
+    expect(product.price).toBe(1099.99);
+    expect(product.oldPrice).toBe(1299.99);
+  });
+
   it('tolerates an empty block (ACF returns false)', () => {
     expect(
       new BlyzenkoParser().parse({ acf: { sale: false, sale_suddenly: [] } }),

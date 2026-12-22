@@ -1,11 +1,6 @@
 import * as cheerio from 'cheerio';
 import { RawSilpoProduct } from './silpo.types';
-
-function parsePrice(text: string): number | null {
-  const cleaned = text.replace(/[^\d,.]/g, '').replace(',', '.');
-  const value = parseFloat(cleaned);
-  return isNaN(value) ? null : value;
-}
+import { parsePrice } from '../../crawling/price';
 
 function extractExternalId(href: string): string {
   const match = href.match(/-(\d+)$/);

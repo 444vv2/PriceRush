@@ -4,17 +4,13 @@ import {
   BlyzenkoPromotionsPage,
   RawBlyzenkoProduct,
 } from './blyzenko.types';
+import { parsePrice } from '../../crawling/price';
 
 function makeExternalId(title: string, description: string): string {
   return createHash('sha1')
     .update(`${title}|${description}`)
     .digest('hex')
     .slice(0, 16);
-}
-
-function parsePrice(text: string | undefined): number | null {
-  const value = parseFloat((text ?? '').replace(',', '.').trim());
-  return isNaN(value) ? null : value;
 }
 
 function imageUrl(image: BlyzenkoPromoItem['image_product']): string | null {
