@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import Redis from 'ioredis';
-import { desc, eq, sql, and } from 'drizzle-orm';
+import { desc, eq, sql, and, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
 import { REDIS_CLIENT } from '../redis/redis.constants';
@@ -17,27 +17,28 @@ export class PricesService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
+  /** Current price in each store (the latest row per store), cheapest first. */
   async findByProduct(productId: string) {
+    // prices keeps the whole history; only the newest row per store is current.
+    const latestIds = this.db
+      .selectDistinctOn([prices.storeId], { id: prices.id })
+      .from(prices)
+      .where(eq(prices.productId, productId))
+      .orderBy(prices.storeId, desc(prices.collectedAt));
+
     const rows = await this.db
       .select({ price: prices, store: stores })
       .from(prices)
       .innerJoin(stores, eq(prices.storeId, stores.id))
-      .where(eq(prices.productId, productId))
+      .where(inArray(prices.id, latestIds))
       .orderBy(prices.price);
 
     return rows.map((r) => ({ ...r.price, store: r.store }));
   }
 
   async findLowestPrice(productId: string) {
-    const rows = await this.db
-      .select({ price: prices, store: stores })
-      .from(prices)
-      .innerJoin(stores, eq(prices.storeId, stores.id))
-      .where(eq(prices.productId, productId))
-      .orderBy(prices.price)
-      .limit(1);
-
-    return rows[0] ? { ...rows[0].price, store: rows[0].store } : null;
+    const [lowest] = await this.findByProduct(productId);
+    return lowest ?? null;
   }
 
   async findDiscountsByStore(storeId: string, page = 1, limit = 20) {
@@ -59,14 +60,22 @@ export class PricesService {
     }
 
     const offset = (page - 1) * limit;
-    const filter = and(eq(prices.storeId, storeId), eq(prices.isPromo, true));
+    // A product is on promo when its latest price in this store is a promo one.
+    const latestIds = this.db
+      .selectDistinctOn([prices.productId], { id: prices.id })
+      .from(prices)
+      .where(eq(prices.storeId, storeId))
+      .orderBy(prices.productId, desc(prices.collectedAt));
+    const filter = and(inArray(prices.id, latestIds), eq(prices.isPromo, true));
+    // discount_percent is not stored for older rows, so rank by the actual prices.
+    const discount = sql`1 - ${prices.price} / nullif(${prices.oldPrice}, 0)`;
 
     const rows = await this.db
       .select({ price: prices, product: productSelect })
       .from(prices)
       .innerJoin(products, eq(prices.productId, products.id))
       .where(filter)
-      .orderBy(desc(prices.discountPercent))
+      .orderBy(sql`${discount} desc nulls last`)
       .limit(limit)
       .offset(offset);
 
