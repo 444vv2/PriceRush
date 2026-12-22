@@ -32,9 +32,10 @@ export class TelegramLinkService {
   ) {}
 
   get botUsername(): string {
+    // || not ??: an empty TELEGRAM_BOT_USERNAME= in .env must count as unset.
     return (
-      process.env.TELEGRAM_BOT_USERNAME ??
-      process.env.TELEGRAM_BOT_NAME ??
+      process.env.TELEGRAM_BOT_USERNAME ||
+      process.env.TELEGRAM_BOT_NAME ||
       'PriceRushBot'
     );
   }
