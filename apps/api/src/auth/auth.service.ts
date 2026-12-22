@@ -8,7 +8,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
 import * as schema from '@pricerush/shared-types';
@@ -27,6 +27,11 @@ const INVALID_LOGIN = 'Invalid email or password.';
 const DUMMY_HASH = bcrypt.hashSync('pricerush-no-such-password', SALT_ROUNDS);
 const MIN_PASSWORD_LENGTH = 8;
 
+
+/** Emails are compared and stored lower-case: "Ann@x.com" and "ann@x.com" are one user. */
+export const normalizeEmail = (email: string) => email.trim().toLowerCase();
+// Matches rows stored before emails were lower-cased, too.
+const emailEquals = (email: string) => sql`lower(${users.email}) = ${normalizeEmail(email)}`;
 
 function assertValidCredentials(email: string, password: string) {
   const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -69,7 +74,7 @@ export class AuthService {
     const [sameEmail] = await this.db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.email, profile.email));
+      .where(emailEquals(profile.email));
 
     // A provider account is linked only by its own id, never by email: a
     // provider may let anyone claim an unverified address and would then
@@ -81,7 +86,7 @@ export class AuthService {
     const [user] = await this.db
       .insert(users)
       .values({
-        email: profile.email,
+        email: normalizeEmail(profile.email),
         displayName: profile.displayName,
         avatarUrl: profile.avatarUrl,
       })
@@ -106,7 +111,7 @@ export class AuthService {
     const [existingUser] = await this.db
       .select()
       .from(users)
-      .where(eq(users.email, email));
+      .where(emailEquals(email));
 
     // Any existing account blocks registration. Setting a password on an
     // OAuth-only account here would hand it to whoever knows the email.
@@ -118,7 +123,7 @@ export class AuthService {
 
     const [user] = await this.db
       .insert(users)
-      .values({ email, displayName, passwordHash })
+      .values({ email: normalizeEmail(email), displayName, passwordHash })
       .returning();
     return user;
   }
@@ -127,7 +132,7 @@ export class AuthService {
     const [user] = await this.db
       .select()
       .from(users)
-      .where(eq(users.email, email));
+      .where(emailEquals(email));
 
     // One message and one bcrypt comparison for every failure, so the response
     // does not reveal whether the email exists or which provider it uses.
