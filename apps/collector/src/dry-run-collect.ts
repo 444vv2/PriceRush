@@ -79,6 +79,7 @@ async function main(): Promise<void> {
     `\n${retailerId} (${request.storeChain}): ${published.length} messages, ` +
       `${keys.size} unique keys, ${published.filter((m) => m.oldPrice).length} with oldPrice, ` +
       `${published.filter((m) => m.barcode).length} with barcode, ` +
+      `${published.filter((m) => m.validUntil).length} with validUntil, ` +
       `${Math.round((Date.now() - started) / 1000)}s`,
   );
   console.log(JSON.stringify(published.slice(0, 3), null, 2));
