@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import { RawAtbProduct } from './atb.types';
+import { lastPageNumber } from '../../crawling/pagination';
 
 export class AtbParser {
   parse(html: string): RawAtbProduct[] {
@@ -37,15 +38,14 @@ export class AtbParser {
         ? parseFloat(oldPriceText.replace(',', '.'))
         : null;
 
+      // Badge text is like "-55% до 05.01"; only the percentage is the discount.
       const discountBadge = item
-        .find('.catalog-item__photo .catalog-item__labels span')
-        .text()
-        .trim();
-      const discountPercent = discountBadge
-        ? parseInt(discountBadge.replace(/[^\d]/g, ''), 10) || null
-        : null;
+        .find('.catalog-item__photo .catalog-item__labels')
+        .text();
+      const discountMatch = discountBadge.match(/-\s*(\d+)\s*%/);
+      const discountPercent = discountMatch ? Number(discountMatch[1]) : null;
 
-      const imageUrl = item.find('.catalog-item__img').attr('src') ?? '';
+      const imageUrl = item.find('.catalog-item__img').attr('src');
 
       if (title && !isNaN(price)) {
         products.push({
@@ -61,5 +61,9 @@ export class AtbParser {
     });
 
     return products;
+  }
+
+  parseLastPage(html: string): number {
+    return lastPageNumber(html);
   }
 }

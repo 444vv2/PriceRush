@@ -12,7 +12,8 @@ export function toRawPriceMessage(
     oldPrice: item.oldPrice !== null ? item.oldPrice.toFixed(2) : undefined,
     barcode: undefined, // TODO: у списку акцій штрихкоду немає, треба сторінка товару (фаза 2)
     category: item.categorySlug,
-    imageUrl: undefined,
+    imageUrl: item.imageUrl,
+    sourceUrl: item.url,
     scrapedAt: new Date().toISOString(),
   };
 }

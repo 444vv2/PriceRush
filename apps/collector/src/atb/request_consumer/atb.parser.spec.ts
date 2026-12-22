@@ -117,4 +117,33 @@ describe('AtbParser', () => {
     expect(result).toHaveLength(2);
     expect(result.map((p) => p.externalId)).toEqual(['item-1', 'item-2']);
   });
+
+  it('reads the discount from a badge that also carries the promo end date', () => {
+    const html = `
+      <article class="catalog-item">
+        <div class="catalog-item__photo">
+          <div class="catalog-item__labels">
+            <span class="custom-product-label"> -55% <span class="custom-product-label__date">до 05.01</span> </span>
+          </div>
+          <img class="catalog-item__img" src="https://src.zakaz.atbmarket.com/cache/photos/68881/catalog_list_68881.jpg">
+        </div>
+        <div class="catalog-item__title"><a href="/product/loksina-65-g-glads">Локшина 65 г Glads</a></div>
+        <div class="catalog-item__bottom">
+          <div>
+            <data class="product-price__top"><span>24.<span>90</span></span></data>
+            <data class="product-price__bottom"><span>55.<span>90</span></span></data>
+          </div>
+        </div>
+      </article>
+    `;
+
+    const [product] = parser.parse(html);
+
+    expect(product.discountPercent).toBe(55);
+    expect(product.price).toBe(24.9);
+    expect(product.oldPrice).toBe(55.9);
+    expect(product.imageUrl).toBe(
+      'https://src.zakaz.atbmarket.com/cache/photos/68881/catalog_list_68881.jpg',
+    );
+  });
 });
