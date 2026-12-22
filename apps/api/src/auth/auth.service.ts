@@ -141,9 +141,14 @@ export class AuthService {
     return user;
   }
 
-  async updateAvatar(userId: string, avatarUrl: string) {
+  /** Sets the avatar and returns the previous one, so its file can be removed. */
+  async updateAvatar(userId: string, avatarUrl: string): Promise<string | null> {
+    const [current] = await this.db
+      .select({ avatarUrl: users.avatarUrl })
+      .from(users)
+      .where(eq(users.id, userId));
     await this.db.update(users).set({ avatarUrl }).where(eq(users.id, userId));
-    return avatarUrl;
+    return current?.avatarUrl ?? null;
   }
 
 
