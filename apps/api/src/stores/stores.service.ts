@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
-import * as schema from '../../../../packages/shared-types/schema';
-import { stores } from '../../../../packages/shared-types/schema';
+import * as schema from '@pricerush/shared-types';
+import { stores } from '@pricerush/shared-types';
 import { eq } from 'drizzle-orm';
 
 @Injectable()
