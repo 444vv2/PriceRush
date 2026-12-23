@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { existsSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -22,6 +23,14 @@ describe('AuthController', () => {
       const { path, result } = upload(PNG, jest.fn().mockResolvedValue(null));
       await expect(result).resolves.toEqual({ avatarUrl: '/uploads/avatars/new.png' });
       expect(existsSync(path)).toBe(true);
+    });
+
+    it('refuses and deletes a file that only claims to be an image', async () => {
+      const updateAvatar = jest.fn();
+      const { path, result } = upload(Buffer.from('<script>alert(1)</script>'), updateAvatar);
+      await expect(result).rejects.toBeInstanceOf(BadRequestException);
+      expect(updateAvatar).not.toHaveBeenCalled();
+      expect(existsSync(path)).toBe(false);
     });
 
     it('deletes the file when the avatar cannot be saved', async () => {

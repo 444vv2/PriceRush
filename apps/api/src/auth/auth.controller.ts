@@ -19,7 +19,7 @@ import { unlink } from 'fs/promises';
 import type { Request, Response } from 'express';
 import { AuthService, OAUTH_EMAIL_TAKEN } from './auth.service';
 import { safeReturnPath } from './return-path';
-import { avatarExtension } from './avatar-file';
+import { avatarExtension, isImageFile } from './avatar-file';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GoogleAuthGuard } from './google-auth.guard';
 import { GithubAuthGuard } from './github-auth.guard';
@@ -27,6 +27,7 @@ import type { OAuthProfile } from './strategies/google.strategy';
 
 const AVATAR_DIR = './uploads/avatars';
 const AVATAR_URL_PREFIX = '/uploads/avatars/';
+const ONLY_IMAGES = 'Only JPEG, PNG, WebP or GIF images are allowed';
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const REFRESH_COOKIE_OPTIONS = {
@@ -114,10 +115,7 @@ export class AuthController {
       }),
       fileFilter: (_req, file, callback) => {
         if (!avatarExtension(file.mimetype)) {
-          callback(
-            new BadRequestException('Only JPEG, PNG, WebP or GIF images are allowed'),
-            false,
-          );
+          callback(new BadRequestException(ONLY_IMAGES), false);
           return;
         }
         callback(null, true);
@@ -136,9 +134,12 @@ export class AuthController {
     const avatarUrl = `${AVATAR_URL_PREFIX}${file.filename}`;
     let previous: string | null;
     try {
+      if (!(await isImageFile(file.path))) {
+        throw new BadRequestException(ONLY_IMAGES);
+      }
       previous = await this.authService.updateAvatar(userId, avatarUrl);
     } catch (err) {
-      // multer has already written the file, and nothing refers to it now.
+      // multer has already written the file, but nothing refers to it now.
       await unlink(file.path).catch(() => undefined);
       throw err;
     }
