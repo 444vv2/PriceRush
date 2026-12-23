@@ -151,18 +151,25 @@ export const prices = pgTable(
   }),
 );
 
-export const priceAlerts = pgTable("price_alerts", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id),
-  productId: uuid("product_id")
-    .notNull()
-    .references(() => products.id),
-  targetPrice: numeric("target_price"),
-  notifyOnAnyDrop: boolean("notify_on_any_drop").notNull().default(true),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const priceAlerts = pgTable(
+  "price_alerts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    targetPrice: numeric("target_price"),
+    notifyOnAnyDrop: boolean("notify_on_any_drop").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    // productId first: the notifier looks alerts up by product.
+    uniqProductUser: unique().on(t.productId, t.userId),
+  }),
+);
 
 export const brands = pgTable("brands", {
   id: uuid("id").primaryKey().defaultRandom(),
