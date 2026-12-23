@@ -22,6 +22,9 @@ export interface Price {
   price: string;
   oldPrice: string | null;
   discountPercent: string | null;
+  /** Price of one piece when at least bulkMinQuantity are bought; `price` is for one. */
+  bulkPrice?: string | null;
+  bulkMinQuantity?: number | null;
   isPromo: boolean;
   cardRestricted: boolean;
   collectedAt: string;

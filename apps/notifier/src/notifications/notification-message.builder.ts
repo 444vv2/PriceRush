@@ -6,6 +6,8 @@ export interface DiscountMessageData {
   newPrice: string | number;
   oldPrice?: string | number | null;
   discountPercent?: string | number | null;
+  /** Set when newPrice takes at least minQuantity pieces; one costs singlePrice. */
+  bulk?: { minQuantity: number; singlePrice: string } | null;
   detectedAt?: string | Date;
   /** YYYY-MM-DD */
   validUntil?: string | null;
@@ -69,7 +71,9 @@ export function buildDiscountHtmlMessage(data: DiscountMessageData): string {
 
     const discountBadge =
       discountPct != null ? ` <b>(-${discountPct}%)</b>` : '';
-    priceLine = `<s>${formattedOldPrice} грн</s> ➔ <b>🔥 ${formattedNewPrice} грн</b>${discountBadge}`;
+    priceLine = data.bulk
+      ? `<b>🔥 ${formattedNewPrice} грн</b>${discountBadge}`
+      : `<s>${formattedOldPrice} грн</s> ➔ <b>🔥 ${formattedNewPrice} грн</b>${discountBadge}`;
   }
 
   const detectedDateIso =
@@ -88,7 +92,12 @@ export function buildDiscountHtmlMessage(data: DiscountMessageData): string {
     `🛒 <b>Товар:</b> ${safeTitle}`,
     `🏬 <b>Мережа:</b> ${safeStore}`,
     '',
-    `💰 <b>Ціна:</b> ${priceLine}`,
+    ...(data.bulk
+      ? [
+          `💰 <b>Ціна від ${data.bulk.minQuantity} шт:</b> ${priceLine}`,
+          `За 1 шт: ${formatPrice(data.bulk.singlePrice)} грн`,
+        ]
+      : [`💰 <b>Ціна:</b> ${priceLine}`]),
     '',
     `⏱ <b>Зафіксовано:</b> ${formattedDetectedAt}`,
   ];

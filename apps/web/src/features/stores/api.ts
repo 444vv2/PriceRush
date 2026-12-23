@@ -28,6 +28,8 @@ const STORE_DISCOUNTS_QUERY = gql`
         price
         oldPrice
         discountPercent
+        bulkPrice
+        bulkMinQuantity
         isPromo
         cardRestricted
         collectedAt

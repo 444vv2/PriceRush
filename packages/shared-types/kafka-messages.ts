@@ -8,6 +8,9 @@ export interface RawPriceMessage {
   rawName: string;
   price: string;
   oldPrice?: string;
+  /** Price of one piece when at least bulkMinQuantity are bought. */
+  bulkPrice?: string;
+  bulkMinQuantity?: number;
   barcode?: string;
   /** Trademark as the retailer states it (zakaz.ua producer.trademark). */
   brand?: string;
@@ -28,6 +31,9 @@ export interface PriceEventMessage {
   price: string;
   /** Regular price the discount is counted from, when there is one. */
   oldPrice?: string;
+  /** Price of one piece when at least bulkMinQuantity are bought. */
+  bulkPrice?: string;
+  bulkMinQuantity?: number;
   discountPercent?: string;
   changeType: PriceChangeType;
   /** Last day of the promo, YYYY-MM-DD, when known. */

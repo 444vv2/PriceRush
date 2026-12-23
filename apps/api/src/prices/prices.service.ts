@@ -28,8 +28,10 @@ import { productSelect } from '../products/products.service';
 const MAX_PAGE_SIZE = 100;
 const ENDING_SOON_DAYS = 3;
 
+/** The promo price itself: for some offers it takes several pieces to get it. */
+const promoPrice = sql`coalesce(${prices.bulkPrice}, ${prices.price})`;
 // discount_percent is not stored for older rows, so rank by the actual prices.
-const discount = sql`(1 - ${prices.price} / nullif(${prices.oldPrice}, 0))`;
+const discount = sql`(1 - ${promoPrice} / nullif(coalesce(${prices.oldPrice}, ${prices.price}), 0))`;
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -138,8 +140,8 @@ export class PricesService {
     if (types.length) conditions.push(inArray(products.type, types));
     const brands = (filter.brands ?? []).map((b) => b.toLowerCase());
     if (brands.length) conditions.push(inArray(sql`lower(${products.brand})`, brands));
-    if (filter.minPrice != null) conditions.push(gte(prices.price, String(filter.minPrice)));
-    if (filter.maxPrice != null) conditions.push(lte(prices.price, String(filter.maxPrice)));
+    if (filter.minPrice != null) conditions.push(gte(promoPrice, String(filter.minPrice)));
+    if (filter.maxPrice != null) conditions.push(lte(promoPrice, String(filter.maxPrice)));
     if (filter.minDiscount) {
       conditions.push(sql`${discount} * 100 >= ${Math.min(Math.max(filter.minDiscount, 0), 100)}`);
     }
@@ -152,8 +154,8 @@ export class PricesService {
 
     const orderBy = {
       [StoreDiscountSort.DISCOUNT]: [sql`${discount} desc nulls last`],
-      [StoreDiscountSort.PRICE_ASC]: [asc(prices.price)],
-      [StoreDiscountSort.PRICE_DESC]: [desc(prices.price)],
+      [StoreDiscountSort.PRICE_ASC]: [asc(promoPrice)],
+      [StoreDiscountSort.PRICE_DESC]: [desc(promoPrice)],
       [StoreDiscountSort.NAME]: [asc(products.canonicalName)],
     }[filter.sort ?? StoreDiscountSort.DISCOUNT];
 
@@ -255,8 +257,8 @@ export class PricesService {
         .orderBy(desc(count)),
       this.db
         .select({
-          minPrice: sql<string | null>`min(${prices.price})`,
-          maxPrice: sql<string | null>`max(${prices.price})`,
+          minPrice: sql<string | null>`min(${promoPrice})`,
+          maxPrice: sql<string | null>`max(${promoPrice})`,
         })
         .from(prices)
         .where(where),

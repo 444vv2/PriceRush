@@ -12,6 +12,8 @@ const STORE_DISCOUNT_ADDED_SUBSCRIPTION = `
       price
       oldPrice
       discountPercent
+      bulkPrice
+      bulkMinQuantity
       isPromo
       cardRestricted
       collectedAt

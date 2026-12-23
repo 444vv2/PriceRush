@@ -1,4 +1,4 @@
-import { ObjectType, Field, ID } from '@nestjs/graphql';
+import { ObjectType, Field, ID, Int } from '@nestjs/graphql';
 import { Store } from '../../stores/models/store.model';
 import { Product } from '../../products/models/product.model';
 import { GraphQLDecimal } from '../../common/scalars/decimal.scalar';
@@ -22,6 +22,15 @@ export class Price {
 
   @Field(() => GraphQLDecimal, { nullable: true })
   discountPercent?: string;
+
+  @Field(() => GraphQLDecimal, {
+    nullable: true,
+    description: 'Price of one piece when at least bulkMinQuantity are bought; price is for one',
+  })
+  bulkPrice?: string | null;
+
+  @Field(() => Int, { nullable: true })
+  bulkMinQuantity?: number | null;
 
   @Field()
   isPromo: boolean;

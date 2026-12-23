@@ -27,7 +27,9 @@ async function resolveStoreId(msg: RawPriceMessage): Promise<string> {
 const offerFields = (msg: RawPriceMessage) => ({
   oldPrice: msg.oldPrice ?? null,
   discountPercent: discountPercent(msg.price, msg.oldPrice),
-  isPromo: Boolean(msg.oldPrice),
+  bulkPrice: msg.bulkPrice ?? null,
+  bulkMinQuantity: msg.bulkMinQuantity ?? null,
+  isPromo: Boolean(msg.oldPrice || msg.bulkPrice),
   validUntil: msg.validUntil ?? null,
 });
 
@@ -62,6 +64,8 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
       storeId,
       price: msg.price,
       oldPrice: msg.oldPrice,
+      bulkPrice: msg.bulkPrice,
+      bulkMinQuantity: msg.bulkMinQuantity,
       changeType,
       validUntil: msg.validUntil,
     });
@@ -92,6 +96,8 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
       price: insertedPrice.price,
       oldPrice: insertedPrice.oldPrice,
       discountPercent: insertedPrice.discountPercent,
+      bulkPrice: insertedPrice.bulkPrice,
+      bulkMinQuantity: insertedPrice.bulkMinQuantity,
       isPromo: insertedPrice.isPromo,
       cardRestricted: insertedPrice.cardRestricted,
       collectedAt: insertedPrice.collectedAt.toISOString(),

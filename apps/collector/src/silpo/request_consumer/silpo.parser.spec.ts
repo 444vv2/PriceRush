@@ -43,10 +43,51 @@ describe('SilpoParser', () => {
       price: 24.02,
       oldPrice: 29.29,
       discountPercent: 18,
+      bulk: null,
       imageUrl:
         'https://images.silpo.ua/v2/products/300x300/webp/49671103-aeee-4d95-b216-c5d2bad21d4c.png',
       url: 'https://silpo.ua/product/svynnyi-fermerskyi-bytok-bez-kistky-okholodzhenyi-891179',
     });
+  });
+
+  // Card from https://silpo.ua/search?find=бурьонка on 2026-12-23.
+  const bulkHtml = `
+    <article class="product-card ng-star-inserted">
+      <div class="product-card__body">
+        <a class="product-card__link" href="/product/kokteil-molochnyi-buronka-banan-ultrapasteryzovane-2-856170">
+          <div class="ft-mb-8 product-card-price ng-star-inserted">
+            <div class="ft-flex ft-gap-2">
+              <div class="product-card-price__displayPrice ng-star-inserted"> 90.99 грн </div>
+              <div class="product-card-offer__type ng-star-inserted">Роздріб</div>
+            </div>
+            <div class="ft-flex ft-flex-col">
+              <div class="product-card-offer__price"> 71.90 грн </div>
+              <div class="product-card-offer__value xl:ft-ml-8"> від 2 шт </div>
+            </div>
+          </div>
+          <h3 class="product-card__title"> Коктейль молочний «Бурьонка» «Банан» ультрапастеризоване 2% </h3>
+          <div class="ft-typo-14-semibold xl:ft-typo-16-semibold"><span>750г</span></div>
+        </a>
+      </div>
+    </article>`;
+
+  it('keeps the price of one piece apart from the price from 2 pieces', () => {
+    const [product] = new SilpoParser().parse(bulkHtml);
+
+    expect(product).toMatchObject({
+      weight: '750г',
+      price: 90.99,
+      oldPrice: null,
+      bulk: { price: 71.9, minQuantity: 2 },
+    });
+  });
+
+  it.each([
+    ['an unknown condition', 'від 2 шт', 'з карткою'],
+    ['a price that is not lower', '71.90', '90.99'],
+  ])('ignores an offer with %s', (_, from, to) => {
+    const [product] = new SilpoParser().parse(bulkHtml.replace(from, to));
+    expect(product.bulk).toBeNull();
   });
 
   it('parses a product without an image gracefully', () => {

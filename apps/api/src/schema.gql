@@ -46,6 +46,12 @@ type Mutation {
 }
 
 type Price {
+  bulkMinQuantity: Int
+
+  """
+  Price of one piece when at least bulkMinQuantity are bought; price is for one
+  """
+  bulkPrice: Decimal
   cardRestricted: Boolean!
   collectedAt: DateTime!
   discountPercent: Decimal
