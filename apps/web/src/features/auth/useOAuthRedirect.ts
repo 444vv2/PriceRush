@@ -9,10 +9,7 @@ export function useOAuthRedirect() {
 
   const startOAuth = useCallback((provider: OAuthProviderId) => {
     setPendingProvider(provider);
-    const returnTo = window.location.pathname.includes("register")
-      ? "/onboarding"
-      : "/dashboard";
-    window.location.href = getOAuthUrl(provider, returnTo);
+    window.location.href = getOAuthUrl(provider, "/dashboard");
   }, []);
 
   return { startOAuth, pendingProvider };
