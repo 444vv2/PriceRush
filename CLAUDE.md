@@ -12,7 +12,7 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 | `apps/api` | NestJS: GraphQL (Apollo, code-first → `src/schema.gql` генерується), REST `/auth/*`, `/uploads/*`, JWT + Google/GitHub OAuth, cron-scheduler, Kafka producer, Redis subscriber → GraphQL subscriptions. Порт **3001** | `npm run dev -w api` |
 | `apps/collector` | NestJS standalone: consumer `collect-requests` → `CollectorDispatcherService` → адаптер мережі (`RETAILER_COLLECTORS` у `src/retailers/`) → producer `raw-prices`. Збір через **Crawlee 4** | `npm run dev -w collector`; живий прогін без Kafka: `npm run collect:dry-run -w collector -- <atb\|rukavychka\|blyzenko\|silpo\|zakaz> [CHAIN]` |
 | `apps/normalizer` | Plain Node-скрипт (не Nest, хоч є `app.module.ts`): consumer `raw-prices` → матчинг товару → `prices` → Kafka `price-events` + Redis `prices:updates` | `npm start -w normalizer` (tsx) |
-| `apps/notifier` | NestJS: Telegram-бот (`/start <token>` прив'язка акаунта), розсилка знижок по `favorites`. Порт 3004 | `npm run dev -w notifier` |
+| `apps/notifier` | NestJS: Telegram-бот (`/start <token>` прив'язка акаунта), сповіщення про падіння ціни за `price_alerts`. Порт 3004 | `npm run dev -w notifier` |
 | `apps/web` | Next.js 16 App Router (Turbopack), React 19, Tailwind, Zustand, `graphql-request`, graphql-ws. Код по фічах у `src/features/*` | `npm run dev -w my-app` (пакет так і названий) |
 | `packages/shared-types` | Drizzle-схема БД (`schema.ts`), Kafka-топіки/повідомлення, Redis-канали, `isRealBarcode`. Імпорт як `@pricerush/shared-types` | збирається в `dist/` через `prebuild` api/collector/normalizer |
 | `apps/api/drizzle` | SQL-міграції (0000–0009) + snapshots — **єдине місце міграцій** для всієї БД | `drizzle.config.ts` в api |
@@ -26,7 +26,7 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 |---|---|---|---|
 | Kafka `collect-requests` | api `SchedulerService` (cron кожні 12 год, мережі зі списку `IMPLEMENTED_RETAILERS`) | collector | `${retailerId}:${storeChain}`, `CollectRequestMessage` |
 | Kafka `raw-prices` | collector | normalizer (`normalizer-group`, `fromBeginning: true`) | `${storeChain}:${barcode ?? rawName}`, `RawPriceMessage` |
-| Kafka `price-events` | normalizer `kafka/producer.ts` | **ніхто** (notifier ще не підписаний) | `${storeId}:${productId}`, `PriceEventMessage` |
+| Kafka `price-events` | normalizer `kafka/producer.ts` | notifier (`notifier-group`, лише нові події, лише `changeType: "dropped"`) | `${storeId}:${productId}`, `PriceEventMessage` |
 | Redis pub/sub `prices:updates` | normalizer `redis/publisher.ts` | api `RedisSubscriberService` → `pubSub` `priceUpdated` / `storeDiscountAdded`, інвалідація `cache:top-discounts:<storeId>` | `PriceUpdatePubSubPayload` |
 | GraphQL WS (`graphql-ws`) | api `PricesResolver` `@Subscription` | web `usePriceComparison` | |
 
@@ -47,7 +47,7 @@ flowchart LR
   K2 --> norm[apps/normalizer]
   norm --> pg[(Postgres)]
   norm -->|price-events| K3((Kafka))
-  K3 -. не підключено .-> notif[apps/notifier]
+  K3 --> notif[apps/notifier]
   norm -->|prices:updates| rd[(Redis)]
   rd --> api
   api --> pg
@@ -61,9 +61,7 @@ flowchart LR
 **Зроблено:** auth (JWT/refresh, Google, GitHub, аватари), GraphQL: stores/products/prices/cart/favorites/price-history + subscriptions; 5 колекторів (zakaz, atb, rukavychka, blyzenko, silpo) з тестами парсерів; normalizer з каскадним матчингом і тестами; Redis-міст для realtime; Telegram-прив'язка (api генерує токен `POST /auth/telegram/link`, notifier обробляє `/start`); web: каталог, пошук, сторінка товару з порівнянням, кошик-оптимізатор, магазини, обране, акаунт.
 
 **Недороблено:**
-- notifier **не має Kafka consumer** для `price-events` — `ProductNotificationService.notifyFavoriteDiscount` ніде не викликається. Також немає deps `kafkajs`, `drizzle-orm`, `pg`, `dotenv`, `@pricerush/shared-types` у його `package.json` (працює лише через hoisting з кореня) і немає `prebuild` для shared-types.
-- notifier: `TELEGRAM_BOT_TOKEN` / `TELEGRAM_BOT_USERNAME` порожні (у `apps/notifier/.env` і в `apps/api/.env`) → бот у inert-режимі, а посилання прив'язки виходить без імені бота.
-- Таблиця `price_alerts` (`targetPrice`, `notifyOnAnyDrop`) є в схемі, але **ніде не використовується**: ні API, ні notifier. Notifier зараз шле по `favorites`.
+- Telegram: `TELEGRAM_BOT_TOKEN` потрібен у `apps/notifier/.env`, `TELEGRAM_BOT_USERNAME` і там, і в `apps/api/.env` (API будує посилання прив'язки). Polling увімкнено, якщо не задати `TELEGRAM_POLLING=false`; одночасно може працювати лише один notifier на токен.
 - ATB: немає штрихкоду (TODO у `atb-row-mapper.ts`, потрібна сторінка товару).
 - Генерація Telegram-токена продубльована в `api/auth.service.ts` і `notifier/telegram-link.service.ts`.
 
