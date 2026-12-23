@@ -25,15 +25,23 @@ export function useProductSearch(query: string): UseProductSearchResult {
       return;
     }
 
+    // A slow answer to an earlier query must not replace the current one.
+    let isStale = false;
     setIsLoading(true);
     const timeoutId = setTimeout(() => {
       searchProducts(trimmedQuery)
-        .then(setResults)
-        .catch(() => setResults([]))
-        .finally(() => setIsLoading(false));
+        .catch(() => [])
+        .then((products) => {
+          if (isStale) return;
+          setResults(products);
+          setIsLoading(false);
+        });
     }, DEBOUNCE_MS);
 
-    return () => clearTimeout(timeoutId);
+    return () => {
+      isStale = true;
+      clearTimeout(timeoutId);
+    };
   }, [query]);
 
   return { results, isLoading };
