@@ -28,18 +28,20 @@ export default function AccountPage() {
   const avatarUrl = uploadedAvatarUrl ?? user.avatarUrl;
 
   return (
-    <div className="max-w-md space-y-6 p-4 sm:p-6">
-      <h1 className="text-lg font-semibold">Account</h1>
+    <div className="grid gap-8 p-4 sm:p-6 xl:grid-cols-[28rem_minmax(0,1fr)]">
+      <div className="max-w-md space-y-6">
+        <h1 className="text-lg font-semibold">Account</h1>
 
-      <AvatarUploader
-        avatarUrl={avatarUrl}
-        displayName={user.displayName ?? user.email}
-        onUploaded={setUploadedAvatarUrl}
-      />
+        <AvatarUploader
+          avatarUrl={avatarUrl}
+          displayName={user.displayName ?? user.email}
+          onUploaded={setUploadedAvatarUrl}
+        />
 
-      <ProfileCard user={user} />
+        <ProfileCard user={user} />
 
-      <TelegramLinkCard user={user} onChanged={refetch} />
+        <TelegramLinkCard user={user} onChanged={refetch} />
+      </div>
 
       <MyAlerts />
     </div>
