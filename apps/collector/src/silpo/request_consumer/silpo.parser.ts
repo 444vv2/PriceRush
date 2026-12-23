@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 import { RawSilpoProduct } from './silpo.types';
 import { parsePrice } from '../../crawling/price';
+import { absoluteUrl } from '../../crawling/url';
 
 /** "/product/name-739881", also with a trailing slash, query or hash -> "739881". */
 function extractExternalId(href: string): string {
@@ -19,7 +20,7 @@ export class SilpoParser {
       const linkEl = card.find('a.product-card__link[href]').first();
       const href = linkEl.attr('href') ?? '';
       const externalId = extractExternalId(href);
-      const url = href.startsWith('http') ? href : `https://silpo.ua${href}`;
+      const url = absoluteUrl(href, 'https://silpo.ua');
 
       const title = card.find('.product-card__title').text().trim();
       const price = parsePrice(

@@ -18,6 +18,7 @@ describe('TelegramLinkService', () => {
           where: jest.fn().mockResolvedValue([]),
         }),
       }),
+      transaction: jest.fn((run) => run(mockDb)),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -137,12 +138,12 @@ describe('TelegramLinkService', () => {
       expect(mockDb.update).not.toHaveBeenCalled();
     });
 
-    it('should successfully link telegramChatId to user and mark token as used', async () => {
-      const updateSetMock = jest.fn().mockReturnValue({
-        where: jest.fn().mockResolvedValue([]),
+    /** A valid token; `claimed` is what marking it as used returns. */
+    const mockRedeem = (claimed: object[]) => {
+      const set = jest.fn().mockReturnValue({
+        where: jest.fn().mockReturnValue({ returning: jest.fn().mockResolvedValue(claimed) }),
       });
-      mockDb.update.mockReturnValue({ set: updateSetMock });
-
+      mockDb.update.mockReturnValue({ set });
       mockDb.select.mockReturnValue({
         from: jest.fn().mockReturnValue({
           where: jest.fn().mockReturnValue({
@@ -158,6 +159,21 @@ describe('TelegramLinkService', () => {
           }),
         }),
       });
+      return set;
+    };
+
+    it('refuses a token that another /start has just redeemed', async () => {
+      const updateSetMock = mockRedeem([]);
+
+      const result = await service.handleStartCommand('987654321', 'valid-token');
+
+      expect(result.success).toBe(false);
+      expect(result.message).toContain('уже був використаний');
+      expect(updateSetMock).not.toHaveBeenCalledWith({ telegramChatId: '987654321' });
+    });
+
+    it('should successfully link telegramChatId to user and mark token as used', async () => {
+      const updateSetMock = mockRedeem([{ id: 'tok-1' }]);
 
       const result = await service.handleStartCommand(
         '987654321',
