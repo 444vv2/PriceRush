@@ -1,6 +1,7 @@
 import type { ProductWithLowestPrice } from "@/features/catalog/types";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { formatPrice } from "@/lib/format";
+import { SEARCH_LIMIT } from "../api";
 
 interface SearchResultsDropdownProps {
   results: ProductWithLowestPrice[];
@@ -15,7 +16,11 @@ export function SearchResultsDropdown({
 }: SearchResultsDropdownProps) {
   return (
     // On phones the list is wider than the field, which shares its row with the logo.
-    <div className="absolute right-0 z-20 mt-2 max-h-[70vh] w-[calc(100vw-2rem)] overflow-y-auto rounded-[14px] border border-line bg-panel shadow-xl shadow-black/30 sm:w-full">
+    // Without preventDefault, dragging the scrollbar takes focus from the field and closes the list.
+    <div
+      onMouseDown={(event) => event.preventDefault()}
+      className="absolute right-0 z-20 mt-2 max-h-[70vh] w-[calc(100vw-2rem)] overflow-y-auto rounded-[14px] border border-line bg-panel shadow-xl shadow-black/30 sm:w-full"
+    >
       {isLoading && <p className="px-4 py-3 text-muted">Шукаємо…</p>}
 
       {!isLoading && results.length === 0 && (
@@ -39,6 +44,10 @@ export function SearchResultsDropdown({
             )}
           </button>
         ))}
+
+      {!isLoading && results.length === SEARCH_LIMIT && (
+        <p className="px-4 py-3 text-muted">Показано перші {SEARCH_LIMIT}. Щоб знайти інше, уточніть запит.</p>
+      )}
     </div>
   );
 }

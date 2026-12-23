@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
+import { SEARCH_LIMIT } from "@/features/search/api";
 import { useProductSearch } from "@/features/search/useProductSearch";
 import { formatPrice } from "@/lib/format";
 
@@ -67,6 +68,9 @@ export function ReplaceProductModal({ onSelect, onClose }: ReplaceProductModalPr
                 )}
               </button>
             ))}
+          {!isLoading && results.length === SEARCH_LIMIT && (
+            <p className="px-5 py-3 text-muted">Показано перші {SEARCH_LIMIT}. Щоб знайти інше, уточніть запит.</p>
+          )}
         </div>
 
         <Button variant="outline" onClick={onClose}>
