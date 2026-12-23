@@ -44,13 +44,26 @@ export function formatDaysLeft(isoDay: string) {
     : `ще ${days} ${plural(days, ["день", "дні", "днів"])}`;
 }
 
-/** Whole-percent discount; counted from the prices when the API does not state it. */
-export function discountOf(entry: {
+interface Offer {
   price: string;
   oldPrice: string | null;
   discountPercent: string | null;
-}) {
-  if (entry.discountPercent) return Math.round(Number(entry.discountPercent));
-  if (!entry.oldPrice || Number(entry.oldPrice) <= 0) return null;
-  return Math.round((1 - Number(entry.price) / Number(entry.oldPrice)) * 100);
+  bulkPrice?: string | null;
+  bulkMinQuantity?: number | null;
+}
+
+/** Whole-percent discount of the promo price, the bulk one if there is one. Null without a discount. */
+export function discountOf(offer: Offer) {
+  if (!offer.bulkPrice && offer.discountPercent) {
+    return Math.round(Number(offer.discountPercent));
+  }
+  const promo = Number(offer.bulkPrice ?? offer.price);
+  const regular = Number(offer.oldPrice ?? offer.price);
+  return promo < regular ? Math.round((1 - promo / regular) * 100) : null;
+}
+
+/** What one piece costs when this many are bought. */
+export function unitPrice(offer: Offer, quantity: number) {
+  const isBulk = offer.bulkPrice && offer.bulkMinQuantity && quantity >= offer.bulkMinQuantity;
+  return Number(isBulk ? offer.bulkPrice : offer.price);
 }

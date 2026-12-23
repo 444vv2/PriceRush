@@ -38,8 +38,15 @@ export function PromoRow({ entry, showChain = true }: PromoRowProps) {
               className="h-7 w-12 @4xl:h-10 @4xl:w-24"
             />
           )}
-          <span className="hidden text-right text-[17px] text-muted @4xl:order-2 @4xl:block">
-            {entry.oldPrice && <s>{formatPrice(entry.oldPrice)}</s>}
+          <span className="hidden text-right text-[17px] leading-tight text-muted @4xl:order-2 @4xl:block">
+            {entry.bulkPrice ? (
+              <>
+                {formatPrice(entry.price)}
+                <span className="block text-sm">за 1 шт</span>
+              </>
+            ) : (
+              entry.oldPrice && <s>{formatPrice(entry.oldPrice)}</s>
+            )}
           </span>
           <span className="text-sm font-semibold @4xl:order-3 @4xl:text-right @4xl:font-display @4xl:text-[22px]">
             {discount !== null && `−${discount}%`}
@@ -54,7 +61,10 @@ export function PromoRow({ entry, showChain = true }: PromoRowProps) {
           </span>
         </span>
         <span className="text-right font-display text-[26px] leading-none font-bold text-accent @4xl:order-1 @4xl:text-[34px]">
-          {formatPrice(entry.price)}
+          {formatPrice(entry.bulkPrice ?? entry.price)}
+          {entry.bulkPrice && (
+            <span className="mt-1 block font-sans text-sm font-semibold">від {entry.bulkMinQuantity} шт</span>
+          )}
         </span>
       </Link>
     </li>

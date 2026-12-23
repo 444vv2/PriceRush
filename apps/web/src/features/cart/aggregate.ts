@@ -1,4 +1,5 @@
 import type { Price } from "@/features/catalog/types";
+import { unitPrice } from "@/lib/format";
 import type { CartItem } from "./types";
 
 export interface StoreCartLine {
@@ -33,7 +34,7 @@ export function buildStoreSummaries(
         price,
         cartItems.length,
       );
-      summary.totalPrice += Number(price.price) * item.quantity;
+      summary.totalPrice += unitPrice(price, item.quantity) * item.quantity;
       summary.matchedItemCount += 1;
       summary.lines.push({
         cartItemId: item.id,

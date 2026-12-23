@@ -70,8 +70,17 @@ function PriceBoardRow({ entry, isCheapest, isJustUpdated }: PriceBoardRowProps)
         {entry.oldPrice && (
           <s className={isCheapest ? undefined : "text-muted"}>{formatPrice(entry.oldPrice)}</s>
         )}
-        {discount !== null && (
-          <span className="block font-display text-[22px] leading-tight font-semibold">−{discount}%</span>
+        {entry.bulkPrice ? (
+          <>
+            <span className="block font-display text-[22px] leading-tight font-semibold">
+              {formatPrice(entry.bulkPrice)}
+            </span>
+            від {entry.bulkMinQuantity} шт
+          </>
+        ) : (
+          discount !== null && (
+            <span className="block font-display text-[22px] leading-tight font-semibold">−{discount}%</span>
+          )
         )}
       </div>
       <span className="col-start-3 row-start-1 text-right font-display text-[40px] leading-none font-bold md:col-start-auto md:row-start-auto md:text-[52px]">

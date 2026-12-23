@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
-import { formatDay, formatPrice } from "@/lib/format";
+import { formatDay, formatPrice, unitPrice } from "@/lib/format";
 import type { StoreCartLine } from "../aggregate";
 import { QuantityStepper } from "./QuantityStepper";
 import { ReplaceProductModal } from "./ReplaceProductModal";
@@ -48,7 +48,10 @@ export function CartLineRow({
             {price ? (
               <p className="text-[15px] text-muted">
                 {price.validUntil ? `до ${formatDay(price.validUntil)}` : "без дати завершення"}
-                {quantity > 1 && `, ${formatPrice(price.price)} за одиницю`}
+                {quantity > 1 && `, ${formatPrice(unitPrice(price, quantity))} за одиницю`}
+                {price.bulkPrice &&
+                  quantity < price.bulkMinQuantity! &&
+                  `, від ${price.bulkMinQuantity} шт по ${formatPrice(price.bulkPrice)}`}
               </p>
             ) : (
               <p className="text-[15px] font-medium text-accent">
@@ -58,7 +61,7 @@ export function CartLineRow({
           </div>
           {price && (
             <span className="font-display text-[26px] leading-none font-bold text-accent sm:text-[32px]">
-              {formatPrice(Number(price.price) * quantity)}
+              {formatPrice(unitPrice(price, quantity) * quantity)}
             </span>
           )}
         </div>

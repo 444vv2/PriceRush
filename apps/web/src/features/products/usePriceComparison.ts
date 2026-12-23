@@ -12,6 +12,8 @@ const PRICE_UPDATED_SUBSCRIPTION = `
       price
       oldPrice
       discountPercent
+      bulkPrice
+      bulkMinQuantity
       isPromo
       cardRestricted
       collectedAt
