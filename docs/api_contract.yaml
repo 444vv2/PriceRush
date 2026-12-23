@@ -66,6 +66,7 @@ paths:
     post:
       tags: [Сесія]
       summary: Нова пара токенів за refresh cookie
+      description: 'Без cookie повертає `accessToken: null`, із простроченим чи підробленим токеном — 401.'
       security: [{ refreshCookie: [] }]
       responses:
         '201': { $ref: '#/components/responses/Session' }
@@ -209,7 +210,7 @@ components:
           schema:
             type: object
             properties:
-              accessToken: { type: string }
+              accessToken: { type: string, nullable: true }
     Success:
       description: Виконано
       content:
