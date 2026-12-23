@@ -29,7 +29,7 @@ export function useCurrentUser(): UseCurrentUserResult {
         router.replace("/login");
         return;
       }
-      setError("Cannot load user profile. Please try again later.");
+      setError("Не вдалося завантажити профіль. Спробуйте пізніше.");
     } finally {
       setIsLoading(false);
     }
