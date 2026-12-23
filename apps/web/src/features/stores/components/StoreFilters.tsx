@@ -74,14 +74,14 @@ export function StoreToolbar({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Пошук у цьому магазині"
-          className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30"
+          className="min-h-11 flex-1 rounded-full border border-muted bg-board px-4 focus:outline-2 focus:outline-accent"
         />
         <div className="flex gap-2">
           <select
             value={filter.sort ?? "DISCOUNT"}
             onChange={(e) => update({ sort: e.target.value as StoreDiscountSort })}
             aria-label="Сортування"
-            className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-green-500 focus:outline-none sm:flex-none"
+            className="min-h-11 flex-1 rounded-full border border-muted bg-board px-4 focus:outline-2 focus:outline-accent sm:flex-none"
           >
             {Object.entries(SORT_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
@@ -92,7 +92,7 @@ export function StoreToolbar({
           <button
             type="button"
             onClick={onOpenFilters}
-            className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:border-green-500 lg:hidden"
+            className="min-h-11 rounded-full border border-muted px-4 hover:border-accent lg:hidden"
           >
             Фільтри{sideCount > 0 && ` (${sideCount})`}
           </button>
@@ -111,14 +111,14 @@ export function StoreToolbar({
                 onClick={() => toggleType(t.value)}
                 aria-pressed={selected.has(t.value)}
                 className={cn(
-                  "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition",
+                  "shrink-0 whitespace-nowrap rounded-full border min-h-9 px-3.5 text-[15px] transition",
                   selected.has(t.value)
-                    ? "border-green-600 bg-green-600 text-white"
-                    : "border-gray-200 text-gray-600 hover:border-green-500",
+                    ? "border-accent bg-accent text-on-accent"
+                    : "border-line text-ink hover:border-accent",
                 )}
               >
                 {PRODUCT_TYPE_LABELS[t.value] ?? t.value}
-                <span className={selected.has(t.value) ? "ml-1 text-green-100" : "ml-1 text-gray-400"}>
+                <span className={selected.has(t.value) ? "ml-1 text-on-accent/70" : "ml-1 text-muted"}>
                   {t.count}
                 </span>
               </button>
@@ -145,7 +145,7 @@ export function StoreSideFilters({
     <div className="space-y-6">
       {facets && max > min && (
         <section className="space-y-2">
-          <h3 className="text-sm font-medium">Ціна</h3>
+          <h3 className="font-display text-lg font-semibold">Ціна</h3>
           <PriceRangeSlider
             min={min}
             max={max}
@@ -156,7 +156,7 @@ export function StoreSideFilters({
       )}
 
       <section className="space-y-2">
-        <h3 className="text-sm font-medium">Знижка</h3>
+        <h3 className="font-display text-lg font-semibold">Знижка</h3>
         <div className="flex flex-wrap gap-2">
           {[undefined, ...DISCOUNTS].map((d) => (
             <button
@@ -165,10 +165,10 @@ export function StoreSideFilters({
               onClick={() => update({ minDiscount: d })}
               aria-pressed={filter.minDiscount === d}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs",
+                "rounded-full border min-h-9 px-3.5 text-[15px]",
                 filter.minDiscount === d
-                  ? "border-green-600 bg-green-600 text-white"
-                  : "border-gray-200 text-gray-600 hover:border-green-500",
+                  ? "border-accent bg-accent text-on-accent"
+                  : "border-line text-ink hover:border-accent",
               )}
             >
               {d ? `від ${d}%` : "Будь-яка"}
@@ -177,19 +177,19 @@ export function StoreSideFilters({
         </div>
       </section>
 
-      <label className="flex items-center gap-2 text-sm text-gray-700">
+      <label className="flex items-center gap-2 text-base">
         <input
           type="checkbox"
           checked={Boolean(filter.endingSoon)}
           onChange={(e) => update({ endingSoon: e.target.checked || undefined })}
-          className="h-4 w-4 accent-green-600"
+          className="h-4 w-4 accent-accent"
         />
         Акція скоро закінчується
       </label>
 
       {facets && facets.brands.length > 0 && (
         <section className="space-y-2">
-          <h3 className="text-sm font-medium">Бренд</h3>
+          <h3 className="font-display text-lg font-semibold">Бренд</h3>
           <BrandFilter
             brands={facets.brands}
             selected={filter.brands ?? []}
@@ -202,7 +202,7 @@ export function StoreSideFilters({
         <button
           type="button"
           onClick={reset}
-          className="w-full rounded-lg border border-gray-200 py-2 text-sm text-gray-600 hover:border-green-500"
+          className="min-h-11 w-full rounded-full border border-muted hover:border-accent"
         >
           Скинути фільтри
         </button>
