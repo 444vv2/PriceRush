@@ -134,7 +134,14 @@ export class AuthController {
     }
     const { userId } = req.user as { userId: string };
     const avatarUrl = `${AVATAR_URL_PREFIX}${file.filename}`;
-    const previous = await this.authService.updateAvatar(userId, avatarUrl);
+    let previous: string | null;
+    try {
+      previous = await this.authService.updateAvatar(userId, avatarUrl);
+    } catch (err) {
+      // multer has already written the file, and nothing refers to it now.
+      await unlink(file.path).catch(() => undefined);
+      throw err;
+    }
 
     // The old upload is no longer referenced; OAuth avatars are external URLs.
     if (previous?.startsWith(AVATAR_URL_PREFIX)) {

@@ -175,8 +175,9 @@ export class AuthService {
         .from(users)
         .where(eq(users.id, userId))
         .for('update');
+      if (!current) throw new UnauthorizedException();
       await tx.update(users).set({ avatarUrl }).where(eq(users.id, userId));
-      return current?.avatarUrl ?? null;
+      return current.avatarUrl;
     });
   }
 
