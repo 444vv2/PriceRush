@@ -26,6 +26,7 @@ const INVALID_LOGIN = 'Invalid email or password.';
 // or OAuth-only email takes as long as one for a password account.
 const DUMMY_HASH = bcrypt.hashSync('pricerush-no-such-password', SALT_ROUNDS);
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72; // bcrypt ignores everything after this
 const MAX_EMAIL_LENGTH = 254; // longest address SMTP can deliver to
 
 
@@ -46,6 +47,11 @@ function assertValidCredentials(email: string, password: string) {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
     throw new BadRequestException(
       `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+    );
+  }
+  if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
+    throw new BadRequestException(
+      `Password must be at most ${MAX_PASSWORD_BYTES} bytes`,
     );
   }
 }
