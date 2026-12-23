@@ -24,7 +24,7 @@ export function useStoreChains(): UseStoreChainsResult {
         if (isMounted) setChains(groupStoresByChain(stores));
       })
       .catch(() => {
-        if (isMounted) setError("Cannot load the list of stores.");
+        if (isMounted) setError("Не вдалося завантажити список мереж.");
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);

@@ -23,9 +23,8 @@ export function groupStoresByChain(stores: Store[]): ChainSummary[] {
     ([chain, chainStores]) => ({
       chain,
       representativeStoreId: chainStores[0].id,
-      storeCount: chainStores.length,
-      logoUrl:
-        CHAIN_CONFIG.find((config) => config.name === chain)?.logoUrl ?? null,
+      name: chainStores[0].name,
+      storeIds: chainStores.map((store) => store.id),
     }),
   );
 
