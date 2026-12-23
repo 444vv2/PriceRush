@@ -10,6 +10,12 @@ import { DRIZZLE } from '../db/drizzle.module';
 import * as schema from '@pricerush/shared-types';
 import { cartItems } from '@pricerush/shared-types';
 
+function assertPositive(quantity: number) {
+  if (quantity < 1) {
+    throw new BadRequestException('Quantity must be at least 1');
+  }
+}
+
 @Injectable()
 export class CartService {
   constructor(
@@ -21,6 +27,8 @@ export class CartService {
   }
 
   async addItem(userId: string, productId: string, quantity: number) {
+    assertPositive(quantity);
+
     const [existing] = await this.db
       .select()
       .from(cartItems)
@@ -45,9 +53,7 @@ export class CartService {
   }
 
   async updateQuantity(userId: string, cartItemId: string, quantity: number) {
-    if (quantity < 1) {
-      throw new BadRequestException('Quantity must be at least 1');
-    }
+    assertPositive(quantity);
 
     const [updated] = await this.db
       .update(cartItems)

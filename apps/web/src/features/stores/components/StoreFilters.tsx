@@ -138,7 +138,8 @@ export function StoreSideFilters({
   reset,
 }: FiltersProps & { facets: StoreFacets | null; isActive: boolean; reset: () => void }) {
   const min = Number(facets?.minPrice ?? 0);
-  const max = PRICE_SLIDER_MAX;
+  // A store with nothing below the fixed top still needs a range to pick from.
+  const max = min < PRICE_SLIDER_MAX ? PRICE_SLIDER_MAX : Number(facets?.maxPrice ?? 0);
 
   return (
     <div className="space-y-6">

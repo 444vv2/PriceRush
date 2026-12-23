@@ -18,8 +18,8 @@ import { basename, join } from 'path';
 import { unlink } from 'fs/promises';
 import type { Request, Response } from 'express';
 import { AuthService, OAUTH_EMAIL_TAKEN } from './auth.service';
-import { safeReturnPath } from './return-path';
-import { avatarExtension } from './avatar-file';
+import { finishOAuthState } from './oauth-state';
+import { avatarExtension, isImageFile } from './avatar-file';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GoogleAuthGuard } from './google-auth.guard';
 import { GithubAuthGuard } from './github-auth.guard';
@@ -27,6 +27,8 @@ import type { OAuthProfile } from './strategies/google.strategy';
 
 const AVATAR_DIR = './uploads/avatars';
 const AVATAR_URL_PREFIX = '/uploads/avatars/';
+const ONLY_IMAGES = 'Only JPEG, PNG, WebP or GIF images are allowed';
+const OAUTH_STATE_MISMATCH = 'sign_in_expired';
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const REFRESH_COOKIE_OPTIONS = {
@@ -114,10 +116,7 @@ export class AuthController {
       }),
       fileFilter: (_req, file, callback) => {
         if (!avatarExtension(file.mimetype)) {
-          callback(
-            new BadRequestException('Only JPEG, PNG, WebP or GIF images are allowed'),
-            false,
-          );
+          callback(new BadRequestException(ONLY_IMAGES), false);
           return;
         }
         callback(null, true);
@@ -134,7 +133,17 @@ export class AuthController {
     }
     const { userId } = req.user as { userId: string };
     const avatarUrl = `${AVATAR_URL_PREFIX}${file.filename}`;
-    const previous = await this.authService.updateAvatar(userId, avatarUrl);
+    let previous: string | null;
+    try {
+      if (!(await isImageFile(file.path))) {
+        throw new BadRequestException(ONLY_IMAGES);
+      }
+      previous = await this.authService.updateAvatar(userId, avatarUrl);
+    } catch (err) {
+      // multer has already written the file, but nothing refers to it now.
+      await unlink(file.path).catch(() => undefined);
+      throw err;
+    }
 
     // The old upload is no longer referenced; OAuth avatars are external URLs.
     if (previous?.startsWith(AVATAR_URL_PREFIX)) {
@@ -152,33 +161,31 @@ export class AuthController {
     return { accessToken };
   }
 
-  private decodeReturnTo(req: Request): string {
-    const state = req.query.state as string | undefined;
-    if (!state) return '/dashboard';
-    try {
-      return safeReturnPath(Buffer.from(state, 'base64url').toString('utf-8'));
-    } catch {
-      return '/dashboard';
-    }
+  private redirectToLogin(res: Response, error: string) {
+    const loginUrl = new URL(`${process.env.FRONTEND_URL}/login`);
+    loginUrl.searchParams.set('error', error);
+    res.redirect(loginUrl.toString());
   }
 
   private async handleOAuthCallback(req: Request, res: Response) {
+    const returnTo = finishOAuthState(req, res);
+    if (returnTo === null) {
+      return this.redirectToLogin(res, OAUTH_STATE_MISMATCH);
+    }
+
     const profile = req.user as OAuthProfile;
     let user: Awaited<ReturnType<AuthService['validateOAuthLogin']>>;
     try {
       user = await this.authService.validateOAuthLogin(profile);
     } catch (err) {
       if (err instanceof ConflictException) {
-        const loginUrl = new URL(`${process.env.FRONTEND_URL}/login`);
-        loginUrl.searchParams.set('error', OAUTH_EMAIL_TAKEN);
-        return res.redirect(loginUrl.toString());
+        return this.redirectToLogin(res, OAUTH_EMAIL_TAKEN);
       }
       throw err;
     }
     // Only the httpOnly refresh cookie is set here; the callback page exchanges
     // it for an access token, so no token ends up in the URL, history or logs.
     this.issueSession(user.id, res);
-    const returnTo = this.decodeReturnTo(req);
 
     const redirectUrl = new URL(`${process.env.FRONTEND_URL}/auth/callback`);
     redirectUrl.searchParams.set('returnTo', returnTo);
