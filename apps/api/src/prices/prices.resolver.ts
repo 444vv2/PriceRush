@@ -12,6 +12,8 @@ import { Inject } from '@nestjs/common';
 import { PubSub } from 'graphql-subscriptions';
 import { Price } from './models/price.model';
 import { DiscountPage } from './models/discount-page.model';
+import { StoreDiscountsFilter } from './models/store-discounts-filter.input';
+import { StoreFacets } from './models/store-facets.model';
 import { Store } from '../stores/models/store.model';
 import { Product } from '../products/models/product.model';
 import { PricesService } from './prices.service';
@@ -45,8 +47,15 @@ export class PricesResolver {
     @Args('storeId', { type: () => ID }) storeId: string,
     @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
     @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
+    @Args('filter', { type: () => StoreDiscountsFilter, nullable: true })
+    filter?: StoreDiscountsFilter,
   ) {
-    return this.pricesService.findDiscountsByStore(storeId, page, limit);
+    return this.pricesService.findDiscountsByStore(storeId, page, limit, filter);
+  }
+
+  @Query(() => StoreFacets, { name: 'storeFacets' })
+  storeFacets(@Args('storeId', { type: () => ID }) storeId: string) {
+    return this.pricesService.findStoreFacets(storeId);
   }
 
   @ResolveField(() => Store)

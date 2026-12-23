@@ -33,7 +33,7 @@ export default function CartPage() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <h1 className="text-lg font-semibold">Cart — Store Summary</h1>
 
       {visibleSummaries.length === 0 ? (
@@ -41,7 +41,7 @@ export default function CartPage() {
           All chains with your products are hidden by the filter in the sidebar.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
           {visibleSummaries.map((summary, index) => (
             <StoreSummaryCard
               key={summary.storeId}

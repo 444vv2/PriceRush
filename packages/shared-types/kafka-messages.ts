@@ -9,6 +9,8 @@ export interface RawPriceMessage {
   price: string;
   oldPrice?: string;
   barcode?: string;
+  /** Trademark as the retailer states it (zakaz.ua producer.trademark). */
+  brand?: string;
   category?: string;
   imageUrl?: string;
   sourceUrl?: string;

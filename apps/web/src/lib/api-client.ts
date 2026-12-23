@@ -24,6 +24,18 @@ export async function refreshAccessToken(): Promise<string | null> {
   return data.accessToken;
 }
 
+/**
+ * The refresh token is gone too: forget the session and go to the login page.
+ * Called only when a token was sent, so a wrong password on /login or an
+ * anonymous request does not trigger a redirect.
+ */
+export function endSession(): void {
+  useAuthStore.getState().clearAccessToken();
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.replace("/login");
+  }
+}
+
 async function request<T>(
   path: string,
   init: RequestInit = {},
@@ -43,7 +55,7 @@ async function request<T>(
   if (res.status === 401 && !isRetry) {
     const refreshed = await refreshAccessToken();
     if (refreshed) return request<T>(path, init, true);
-    useAuthStore.getState().clearAccessToken();
+    if (token) endSession();
     throw new ApiError(401, "Session expired");
   }
 

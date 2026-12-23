@@ -30,6 +30,8 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 | Redis pub/sub `prices:updates` | normalizer `redis/publisher.ts` | api `RedisSubscriberService` → `pubSub` `priceUpdated` / `storeDiscountAdded`, інвалідація `cache:top-discounts:<storeId>` | `PriceUpdatePubSubPayload` |
 | GraphQL WS (`graphql-ws`) | api `PricesResolver` `@Subscription` | web `usePriceComparison` | |
 
+Тип і бренд товару (normalizer): `classification/product-type.ts` відносить товар до одного з `PRODUCT_TYPES` (shared-types) за категорією zakaz або першим словом назви; бренд — `trademark` від zakaz або пошук у реєстрі `brands` цілими словами (`matching/brand-registry.ts`). Для наявних товарів: `npm run backfill:types -w normalizer`. Сторінка магазину фільтрує через `storeDiscounts(filter)` + `storeFacets` (API), фільтри живуть в URL.
+
 Матчинг товару (normalizer `matching/product-matcher.ts`): alias мережі → barcode (лише `isRealBarcode`) → `normalizedKey` (бренд + вага + ключові слова) → pg_trgm `similarity > 0.5` з фільтром ваги → створення нового товару + alias. Ціна пишеться лише коли `detectPriceDiff` бачить зміну.
 
 ## Граф модулів
