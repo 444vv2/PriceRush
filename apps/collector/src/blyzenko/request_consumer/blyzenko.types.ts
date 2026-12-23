@@ -6,6 +6,8 @@ export interface RawBlyzenkoProduct {
   oldPrice: number | null;
   discountPercent: number | null;
   imageUrl: string | null;
+  /** Last day of the promo, YYYY-MM-DD. */
+  validUntil: string | null;
 }
 
 /** One promo card as stored in the WordPress ACF fields of the promotions page. */

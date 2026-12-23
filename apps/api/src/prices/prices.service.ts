@@ -1,12 +1,43 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import Redis from 'ioredis';
-import { desc, eq, sql, and } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  lte,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
 import { REDIS_CLIENT } from '../redis/redis.constants';
 import * as schema from '@pricerush/shared-types';
-import { prices, stores, products } from '@pricerush/shared-types';
+import { prices, stores, products, PRODUCT_TYPES } from '@pricerush/shared-types';
+import {
+  StoreDiscountSort,
+  StoreDiscountsFilter,
+} from './models/store-discounts-filter.input';
 import { productSelect } from '../products/products.service';
+
+const MAX_PAGE_SIZE = 100;
+const ENDING_SOON_DAYS = 3;
+
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+const isDefaultFilter = (f: StoreDiscountsFilter) =>
+  !f.search?.trim() &&
+  !f.types?.length &&
+  !f.brands?.length &&
+  f.minPrice == null &&
+  f.maxPrice == null &&
+  !f.minDiscount &&
+  !f.endingSoon &&
+  (f.sort ?? StoreDiscountSort.DISCOUNT) === StoreDiscountSort.DISCOUNT;
 
 @Injectable()
 export class PricesService {
@@ -17,32 +48,49 @@ export class PricesService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
+  /** Current price in each store (the latest row per store), cheapest first. */
   async findByProduct(productId: string) {
+    // prices keeps the whole history; only the newest row per store is current.
+    const latestIds = this.db
+      .selectDistinctOn([prices.storeId], { id: prices.id })
+      .from(prices)
+      .where(eq(prices.productId, productId))
+      .orderBy(prices.storeId, desc(prices.collectedAt));
+
     const rows = await this.db
       .select({ price: prices, store: stores })
       .from(prices)
       .innerJoin(stores, eq(prices.storeId, stores.id))
-      .where(eq(prices.productId, productId))
+      .where(inArray(prices.id, latestIds))
       .orderBy(prices.price);
 
     return rows.map((r) => ({ ...r.price, store: r.store }));
   }
 
   async findLowestPrice(productId: string) {
-    const rows = await this.db
-      .select({ price: prices, store: stores })
-      .from(prices)
-      .innerJoin(stores, eq(prices.storeId, stores.id))
-      .where(eq(prices.productId, productId))
-      .orderBy(prices.price)
-      .limit(1);
-
-    return rows[0] ? { ...rows[0].price, store: rows[0].store } : null;
+    const [lowest] = await this.findByProduct(productId);
+    return lowest ?? null;
   }
 
-  async findDiscountsByStore(storeId: string, page = 1, limit = 20) {
+  /** Latest price row per product in the store: the current offer. */
+  private latestIdsInStore(storeId: string) {
+    return this.db
+      .selectDistinctOn([prices.productId], { id: prices.id })
+      .from(prices)
+      .where(eq(prices.storeId, storeId))
+      .orderBy(prices.productId, desc(prices.collectedAt));
+  }
+
+  async findDiscountsByStore(
+    storeId: string,
+    page = 1,
+    limit = 20,
+    filter: StoreDiscountsFilter = {},
+  ) {
+    // Only the default first page is cached; filtered queries vary too much.
+    const cacheable = page === 1 && isDefaultFilter(filter);
     const cacheKey = `cache:top-discounts:${storeId}`;
-    if (page === 1) {
+    if (cacheable) {
       try {
         const cached = await this.redis.get(cacheKey);
         if (cached) {
@@ -58,28 +106,63 @@ export class PricesService {
       }
     }
 
-    const offset = (page - 1) * limit;
-    const filter = and(eq(prices.storeId, storeId), eq(prices.isPromo, true));
+    // discount_percent is not stored for older rows, so rank by the actual prices.
+    const discount = sql`(1 - ${prices.price} / nullif(${prices.oldPrice}, 0))`;
+    const conditions: (SQL | undefined)[] = [
+      inArray(prices.id, this.latestIdsInStore(storeId)),
+      eq(prices.isPromo, true),
+    ];
 
+    const words = (filter.search ?? '').trim().split(/\s+/).filter(Boolean);
+    for (const word of words) {
+      conditions.push(ilike(products.canonicalName, `%${escapeLike(word)}%`));
+    }
+    const types = (filter.types ?? []).filter((t) =>
+      (PRODUCT_TYPES as readonly string[]).includes(t),
+    );
+    if (types.length) conditions.push(inArray(products.type, types));
+    const brands = (filter.brands ?? []).map((b) => b.toLowerCase());
+    if (brands.length) conditions.push(inArray(sql`lower(${products.brand})`, brands));
+    if (filter.minPrice != null) conditions.push(gte(prices.price, String(filter.minPrice)));
+    if (filter.maxPrice != null) conditions.push(lte(prices.price, String(filter.maxPrice)));
+    if (filter.minDiscount) {
+      conditions.push(sql`${discount} * 100 >= ${Math.min(Math.max(filter.minDiscount, 0), 100)}`);
+    }
+    if (filter.endingSoon) {
+      conditions.push(
+        sql`${prices.validUntil} between current_date and current_date + ${ENDING_SOON_DAYS}::int`,
+      );
+    }
+    const where = and(...conditions);
+
+    const orderBy = {
+      [StoreDiscountSort.DISCOUNT]: [sql`${discount} desc nulls last`],
+      [StoreDiscountSort.PRICE_ASC]: [asc(prices.price)],
+      [StoreDiscountSort.PRICE_DESC]: [desc(prices.price)],
+      [StoreDiscountSort.NAME]: [asc(products.canonicalName)],
+    }[filter.sort ?? StoreDiscountSort.DISCOUNT];
+
+    const safeLimit = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE);
     const rows = await this.db
       .select({ price: prices, product: productSelect })
       .from(prices)
       .innerJoin(products, eq(prices.productId, products.id))
-      .where(filter)
-      .orderBy(desc(prices.discountPercent))
-      .limit(limit)
-      .offset(offset);
+      .where(where)
+      .orderBy(...orderBy, asc(prices.id))
+      .limit(safeLimit)
+      .offset((Math.max(page, 1) - 1) * safeLimit);
 
     const items = rows.map((r) => ({ ...r.price, product: r.product }));
 
     const [{ count }] = await this.db
       .select({ count: sql<number>`count(*)::int` })
       .from(prices)
-      .where(filter);
+      .innerJoin(products, eq(prices.productId, products.id))
+      .where(where);
 
     const result = { items, total: count };
 
-    if (page === 1) {
+    if (cacheable) {
       try {
         await this.redis.set(cacheKey, JSON.stringify(result), 'EX', 900);
       } catch (err) {
@@ -88,5 +171,40 @@ export class PricesService {
     }
 
     return result;
+  }
+
+  /** Types, brands and the price range of the store's current promos. */
+  async findStoreFacets(storeId: string) {
+    const where = and(
+      inArray(prices.id, this.latestIdsInStore(storeId)),
+      eq(prices.isPromo, true),
+    );
+    const count = sql<number>`count(*)::int`;
+
+    const [types, brands, [range]] = await Promise.all([
+      this.db
+        .select({ value: products.type, count })
+        .from(prices)
+        .innerJoin(products, eq(prices.productId, products.id))
+        .where(where)
+        .groupBy(products.type)
+        .orderBy(desc(count)),
+      this.db
+        .select({ value: sql<string>`min(${products.brand})`, count })
+        .from(prices)
+        .innerJoin(products, eq(prices.productId, products.id))
+        .where(and(where, isNotNull(products.brand)))
+        .groupBy(sql`lower(${products.brand})`)
+        .orderBy(desc(count)),
+      this.db
+        .select({
+          minPrice: sql<string | null>`min(${prices.price})`,
+          maxPrice: sql<string | null>`max(${prices.price})`,
+        })
+        .from(prices)
+        .where(where),
+    ]);
+
+    return { types, brands, minPrice: range.minPrice, maxPrice: range.maxPrice };
   }
 }

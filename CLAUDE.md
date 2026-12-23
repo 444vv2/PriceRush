@@ -13,10 +13,10 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 | `apps/collector` | NestJS standalone: consumer `collect-requests` → `CollectorDispatcherService` → адаптер мережі (`RETAILER_COLLECTORS` у `src/retailers/`) → producer `raw-prices`. Збір через **Crawlee 4** | `npm run dev -w collector`; живий прогін без Kafka: `npm run collect:dry-run -w collector -- <atb\|rukavychka\|blyzenko\|silpo\|zakaz> [CHAIN]` |
 | `apps/normalizer` | Plain Node-скрипт (не Nest, хоч є `app.module.ts`): consumer `raw-prices` → матчинг товару → `prices` → Kafka `price-events` + Redis `prices:updates` | `npm start -w normalizer` (tsx) |
 | `apps/notifier` | NestJS: Telegram-бот (`/start <token>` прив'язка акаунта), розсилка знижок по `favorites`. Порт 3004 | `npm run dev -w notifier` |
-| `apps/web` | Next.js 15 App Router, React 19, Tailwind, Zustand, `graphql-request`, graphql-ws. Код по фічах у `src/features/*` | `npm run dev -w my-app` (пакет так і названий) |
+| `apps/web` | Next.js 16 App Router (Turbopack), React 19, Tailwind, Zustand, `graphql-request`, graphql-ws. Код по фічах у `src/features/*` | `npm run dev -w my-app` (пакет так і названий) |
 | `packages/shared-types` | Drizzle-схема БД (`schema.ts`), Kafka-топіки/повідомлення, Redis-канали, `isRealBarcode`. Імпорт як `@pricerush/shared-types` | збирається в `dist/` через `prebuild` api/collector/normalizer |
 | `apps/api/drizzle` | SQL-міграції (0000–0009) + snapshots — **єдине місце міграцій** для всієї БД | `drizzle.config.ts` в api |
-| `infra/postgres/init` | init-скрипти Postgres (pg_trgm) | |
+| `infra/postgres/init` | порожня (bind-mount у compose); `pg_trgm` створює міграція `0000` | |
 
 Інфра: `docker compose up -d` — postgres:16, redis:7, zookeeper + cp-kafka 7.6.1 (host `localhost:9092`, internal `kafka:29092`), kafka-ui `:8080`. Сидинг магазинів: `npm run db:seed -w api` (без нього normalizer падає з `Store with chain=... not found`).
 
@@ -29,6 +29,8 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 | Kafka `price-events` | normalizer `kafka/producer.ts` | **ніхто** (notifier ще не підписаний) | `${storeId}:${productId}`, `PriceEventMessage` |
 | Redis pub/sub `prices:updates` | normalizer `redis/publisher.ts` | api `RedisSubscriberService` → `pubSub` `priceUpdated` / `storeDiscountAdded`, інвалідація `cache:top-discounts:<storeId>` | `PriceUpdatePubSubPayload` |
 | GraphQL WS (`graphql-ws`) | api `PricesResolver` `@Subscription` | web `usePriceComparison` | |
+
+Тип і бренд товару (normalizer): `classification/product-type.ts` відносить товар до одного з `PRODUCT_TYPES` (shared-types) за категорією zakaz або першим словом назви; бренд — `trademark` від zakaz або пошук у реєстрі `brands` цілими словами (`matching/brand-registry.ts`). Для наявних товарів: `npm run backfill:types -w normalizer`. Сторінка магазину фільтрує через `storeDiscounts(filter)` + `storeFacets` (API), фільтри живуть в URL.
 
 Матчинг товару (normalizer `matching/product-matcher.ts`): alias мережі → barcode (лише `isRealBarcode`) → `normalizedKey` (бренд + вага + ключові слова) → pg_trgm `similarity > 0.5` з фільтром ваги → створення нового товару + alias. Ціна пишеться лише коли `detectPriceDiff` бачить зміну.
 
@@ -60,7 +62,7 @@ flowchart LR
 
 **Недороблено:**
 - notifier **не має Kafka consumer** для `price-events` — `ProductNotificationService.notifyFavoriteDiscount` ніде не викликається. Також немає deps `kafkajs`, `drizzle-orm`, `pg`, `dotenv`, `@pricerush/shared-types` у його `package.json` (працює лише через hoisting з кореня) і немає `prebuild` для shared-types.
-- notifier читає `dotenv/config` (= `.env`), а токен лежить у `apps/notifier/.env.local` → бот стартує в inert-режимі.
+- notifier: `TELEGRAM_BOT_TOKEN` / `TELEGRAM_BOT_USERNAME` порожні (у `apps/notifier/.env` і в `apps/api/.env`) → бот у inert-режимі, а посилання прив'язки виходить без імені бота.
 - Таблиця `price_alerts` (`targetPrice`, `notifyOnAnyDrop`) є в схемі, але **ніде не використовується**: ні API, ні notifier. Notifier зараз шле по `favorites`.
 - ATB: немає штрихкоду (TODO у `atb-row-mapper.ts`, потрібна сторінка товару).
 - Генерація Telegram-токена продубльована в `api/auth.service.ts` і `notifier/telegram-link.service.ts`.

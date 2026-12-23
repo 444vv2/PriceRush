@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
         port: "3001",
         pathname: "/uploads/**",
       },
+      // Product photos from the retailers the collector scrapes.
+      { protocol: "https", hostname: "src.zakaz.atbmarket.com" },
+      { protocol: "https", hostname: "*.zakaz.ua" },
+      { protocol: "https", hostname: "images.silpo.ua" },
+      {
+        protocol: "https",
+        hostname: "blyzenko.ua",
+        pathname: "/wp-content/uploads/**",
+      },
     ],
   },
 };

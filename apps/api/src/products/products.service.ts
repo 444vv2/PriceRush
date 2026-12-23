@@ -10,6 +10,7 @@ export const productSelect = {
   name: products.canonicalName,
   brand: products.brand,
   category: products.category,
+  type: products.type,
   imageUrl: products.imageUrl,
   barcode: products.barcode,
 };

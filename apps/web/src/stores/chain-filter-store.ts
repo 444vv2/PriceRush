@@ -4,12 +4,14 @@ import { persist, createJSONStorage } from "zustand/middleware";
 interface ChainFilterState {
   hiddenChains: string[];
   toggleChain: (chain: string) => void;
-  isChainVisible: (chain: string) => boolean;
 }
+
+// Components must select `hiddenChains` itself: selecting a function from the
+// store returns the same reference forever, so the component never re-renders.
 
 export const useChainFilterStore = create<ChainFilterState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       hiddenChains: [],
       toggleChain: (chain) =>
         set((state) => ({
@@ -17,7 +19,6 @@ export const useChainFilterStore = create<ChainFilterState>()(
             ? state.hiddenChains.filter((hidden) => hidden !== chain)
             : [...state.hiddenChains, chain],
         })),
-      isChainVisible: (chain) => !get().hiddenChains.includes(chain),
     }),
     {
       name: "pricerush-chain-filter",

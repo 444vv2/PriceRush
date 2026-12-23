@@ -8,6 +8,7 @@ import {
   index,
   unique,
   integer,
+  date,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -57,6 +58,8 @@ export const products = pgTable(
     imageUrl: text("image_url"),
     weightGrams: numeric("weight_grams"),
     normalizedKey: text("normalized_key"),
+    /** One of PRODUCT_TYPES, assigned by the normalizer's classifier. */
+    type: text("type").notNull().default("other"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
@@ -65,6 +68,7 @@ export const products = pgTable(
       sql`${t.canonicalName} gin_trgm_ops`,
     ),
     normalizedKeyIdx: index("product_normalized_key_idx").on(t.normalizedKey),
+    typeIdx: index("product_type_idx").on(t.type),
   }),
 );
 
@@ -135,6 +139,8 @@ export const prices = pgTable(
     isPromo: boolean("is_promo").notNull().default(false),
     cardRestricted: boolean("card_restricted").notNull().default(false),
     collectedAt: timestamp("collected_at").defaultNow().notNull(),
+    /** Last day the promo price is valid, when the retailer publishes it. */
+    validUntil: date("valid_until"),
   },
   (t) => ({
     productStoreTimeIdx: index("price_product_store_time_idx").on(

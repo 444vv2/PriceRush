@@ -7,13 +7,13 @@ import { useChainFilterStore } from "@/stores/chain-filter-store";
 
 export default function DashboardPage() {
   const { chains, isLoading, error } = useStoreChains();
-  const isChainVisible = useChainFilterStore((state) => state.isChainVisible);
-  const visibleChains = chains.filter((chainSummary) =>
-    isChainVisible(chainSummary.chain),
+  const hiddenChains = useChainFilterStore((state) => state.hiddenChains);
+  const visibleChains = chains.filter(
+    (chainSummary) => !hiddenChains.includes(chainSummary.chain),
   );
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-8 p-4 sm:p-6">
       <SearchBar />
 
       <section className="space-y-4">
@@ -31,7 +31,7 @@ export default function DashboardPage() {
         )}
 
         {!isLoading && !error && visibleChains.length > 0 && (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
             {visibleChains.map((chainSummary) => (
               <StoreChainCard
                 key={chainSummary.chain}

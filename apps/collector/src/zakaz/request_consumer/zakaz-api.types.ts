@@ -2,7 +2,8 @@ export interface ZakazDiscount {
   status: boolean;
   value: number;
   old_price: number | null;
-  due_date: string;
+  /** Last day of the promo, YYYY-MM-DD. */
+  due_date: string | null;
   display_value: boolean;
 }
 
@@ -17,6 +18,7 @@ export interface ZakazProduct {
   category_id: string | null;
   img: { s350x350?: string } | null;
   web_url?: string;
+  producer?: { trademark?: string | null } | null;
 }
 
 export interface ZakazPromotionsResponse {

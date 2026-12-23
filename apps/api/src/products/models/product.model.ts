@@ -15,6 +15,9 @@ export class Product {
   @Field({ nullable: true })
   category?: string;
 
+  @Field({ description: 'One of PRODUCT_TYPES' })
+  type: string;
+
   @Field({ nullable: true })
   imageUrl?: string;
 

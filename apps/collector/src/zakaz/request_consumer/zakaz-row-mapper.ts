@@ -13,6 +13,7 @@ export function toRawPriceMessage(
   // zakaz.ua sends GTIN-14 with a leading zero ("04820039802408"); other sources use EAN-13.
   const ean = item.ean.replace(/^0(?=\d{13}$)/, '');
   const hasDiscount = item.discount.status && item.discount.old_price !== null;
+  const dueDate = item.discount.due_date;
 
   return {
     storeChain,
@@ -23,9 +24,14 @@ export function toRawPriceMessage(
       ? kopiykyToUah(item.discount.old_price as number)
       : undefined,
     barcode: isRealBarcode(ean) ? ean : undefined,
+    brand: item.producer?.trademark?.trim() || undefined,
     category: item.category_id ?? undefined,
     imageUrl: item.img?.s350x350,
     sourceUrl: item.web_url,
+    validUntil:
+      hasDiscount && dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+        ? dueDate
+        : undefined,
     scrapedAt: new Date().toISOString(),
   };
 }
