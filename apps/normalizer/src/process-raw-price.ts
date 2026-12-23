@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { prices, stores } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './db';
@@ -23,6 +23,24 @@ async function resolveStoreId(msg: RawPriceMessage): Promise<string> {
   return store.id;
 }
 
+async function refreshValidUntil(
+  productId: string,
+  storeId: string,
+  validUntil: string,
+): Promise<void> {
+  const latest = db
+    .select({ id: prices.id })
+    .from(prices)
+    .where(and(eq(prices.productId, productId), eq(prices.storeId, storeId)))
+    .orderBy(desc(prices.collectedAt))
+    .limit(1);
+
+  await db
+    .update(prices)
+    .set({ validUntil })
+    .where(eq(prices.id, sql`(${latest})`));
+}
+
 export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
   const storeId = await resolveStoreId(msg);
   const { productId } = await upsertProduct(msg);
@@ -30,6 +48,8 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
   const diff = await detectPriceDiff(productId, storeId, msg.price);
 
   if (!diff) {
+    // Same price, but the promo may have been extended: keep its end date current.
+    if (msg.validUntil) await refreshValidUntil(productId, storeId, msg.validUntil);
     return;
   }
 

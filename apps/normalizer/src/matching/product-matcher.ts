@@ -5,6 +5,8 @@ import { db } from './../db';
 import { findProductIdByAlias, ensureAlias } from './product-alias';
 import { normalizeProduct, NormalizedProduct } from './normalize-product';
 import { fixHomoglyphs, titlesCompatible } from './title-compat';
+import { registerBrandIfNew } from './brand-registry';
+import { classifyProduct } from '../classification/product-type';
 
 const SIMILARITY_THRESHOLD = 0.5;
 
@@ -98,11 +100,18 @@ export async function upsertProduct(
   const normalized = await normalizeProduct(msg.rawName);
   const existingId = await findMatchingProductId(msg, normalized);
 
+  // A retailer-stated trademark goes into the registry, so the same brand is
+  // then recognised in other chains' titles.
+  if (msg.brand) await registerBrandIfNew(msg.brand);
+  const brand = msg.brand ?? normalized.brand;
+  const type = classifyProduct(msg.rawName, msg.category);
+
   if (existingId) {
     const metadata = {
       ...(msg.category ? { category: msg.category } : {}),
       ...(msg.imageUrl ? { imageUrl: msg.imageUrl } : {}),
-      ...(normalized.brand ? { brand: normalized.brand } : {}),
+      ...(brand ? { brand } : {}),
+      ...(type !== 'other' ? { type } : {}),
     };
 
     if (Object.keys(metadata).length > 0) {
@@ -123,7 +132,8 @@ export async function upsertProduct(
       barcode: msg.barcode ?? null,
       category: msg.category ?? null,
       imageUrl: msg.imageUrl ?? null,
-      brand: normalized.brand,
+      brand,
+      type,
       weightGrams: normalized.weightGrams?.toString() ?? null,
       normalizedKey: normalized.normalizedKey,
     })

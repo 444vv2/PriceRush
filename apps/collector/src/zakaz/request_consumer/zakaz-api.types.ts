@@ -18,6 +18,7 @@ export interface ZakazProduct {
   category_id: string | null;
   img: { s350x350?: string } | null;
   web_url?: string;
+  producer?: { trademark?: string | null } | null;
 }
 
 export interface ZakazPromotionsResponse {

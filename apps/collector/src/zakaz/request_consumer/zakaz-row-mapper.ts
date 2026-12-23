@@ -24,6 +24,7 @@ export function toRawPriceMessage(
       ? kopiykyToUah(item.discount.old_price as number)
       : undefined,
     barcode: isRealBarcode(ean) ? ean : undefined,
+    brand: item.producer?.trademark?.trim() || undefined,
     category: item.category_id ?? undefined,
     imageUrl: item.img?.s350x350,
     sourceUrl: item.web_url,

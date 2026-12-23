@@ -33,7 +33,7 @@ export default function ProductPage() {
     .sort((a, b) => Number(a.price) - Number(b.price));
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-8 p-4 sm:p-6">
       <ProductHero product={prices[0].product} visiblePrices={visiblePrices} />
 
       <section className="space-y-3">

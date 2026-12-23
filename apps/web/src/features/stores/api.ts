@@ -15,8 +15,13 @@ const STORES_QUERY = gql`
 `;
 
 const STORE_DISCOUNTS_QUERY = gql`
-  query StoreDiscounts($storeId: ID!, $page: Int, $limit: Int) {
-    storeDiscounts(storeId: $storeId, page: $page, limit: $limit) {
+  query StoreDiscounts(
+    $storeId: ID!
+    $page: Int
+    $limit: Int
+    $filter: StoreDiscountsFilter
+  ) {
+    storeDiscounts(storeId: $storeId, page: $page, limit: $limit, filter: $filter) {
       total
       items {
         id
@@ -26,10 +31,12 @@ const STORE_DISCOUNTS_QUERY = gql`
         isPromo
         cardRestricted
         collectedAt
+        validUntil
         product {
           id
           name
           brand
+          type
           imageUrl
         }
         store {
@@ -42,6 +49,48 @@ const STORE_DISCOUNTS_QUERY = gql`
     }
   }
 `;
+
+const STORE_FACETS_QUERY = gql`
+  query StoreFacets($storeId: ID!) {
+    storeFacets(storeId: $storeId) {
+      minPrice
+      maxPrice
+      types {
+        value
+        count
+      }
+      brands {
+        value
+        count
+      }
+    }
+  }
+`;
+
+export type StoreDiscountSort = "DISCOUNT" | "PRICE_ASC" | "PRICE_DESC" | "NAME";
+
+export interface StoreDiscountsFilter {
+  search?: string;
+  types?: string[];
+  brands?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  minDiscount?: number;
+  endingSoon?: boolean;
+  sort?: StoreDiscountSort;
+}
+
+export interface FacetCount {
+  value: string;
+  count: number;
+}
+
+export interface StoreFacets {
+  minPrice: string | null;
+  maxPrice: string | null;
+  types: FacetCount[];
+  brands: FacetCount[];
+}
 
 interface StoresResponse {
   stores: Store[];
@@ -56,10 +105,23 @@ export async function getStores() {
   return data.stores;
 }
 
-export async function getStoreDiscounts(storeId: string, page = 1, limit = 20) {
+export async function getStoreDiscounts(
+  storeId: string,
+  page = 1,
+  limit = 20,
+  filter: StoreDiscountsFilter = {},
+) {
   const data = await graphqlClient.request<StoreDiscountsResponse>(
     STORE_DISCOUNTS_QUERY,
-    { storeId, page, limit },
+    { storeId, page, limit, filter },
   );
   return data.storeDiscounts;
+}
+
+export async function getStoreFacets(storeId: string) {
+  const data = await graphqlClient.request<{ storeFacets: StoreFacets }>(
+    STORE_FACETS_QUERY,
+    { storeId },
+  );
+  return data.storeFacets;
 }

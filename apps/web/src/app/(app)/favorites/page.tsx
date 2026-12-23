@@ -21,7 +21,7 @@ export default function FavoritesPage() {
   }
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-4 p-4 sm:p-6">
       <h1 className="text-lg font-semibold">Favorite Products</h1>
 
       <div className="space-y-3">
