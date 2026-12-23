@@ -1,6 +1,6 @@
 import { useAuthStore } from "@/stores/auth-store";
+import { API_URL } from "./api-url";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 export class ApiError extends Error {
   constructor(
@@ -19,7 +19,8 @@ export async function refreshAccessToken(): Promise<string | null> {
 
   if (!res.ok) return null;
 
-  const data: { accessToken: string } = await res.json();
+  const data: { accessToken: string | null } = await res.json();
+  if (!data.accessToken) return null;
   useAuthStore.getState().setAccessToken(data.accessToken);
   return data.accessToken;
 }

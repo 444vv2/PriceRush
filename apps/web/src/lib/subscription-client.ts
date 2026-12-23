@@ -1,4 +1,5 @@
-﻿import { createClient, Client } from "graphql-ws";
+import { createClient, Client } from "graphql-ws";
+import { API_URL } from "./api-url";
 
 let client: Client | null = null;
 
@@ -13,13 +14,10 @@ export function getSubscriptionClient(): Client {
   }
 
   if (!client) {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-    const wsUrl =
-      process.env.NEXT_PUBLIC_WS_URL ||
-      apiUrl.replace(/^http/, "ws") + "/graphql";
+    const wsOrigin = window.location.origin.replace(/^http/, "ws");
 
     client = createClient({
-      url: wsUrl,
+      url: `${wsOrigin}${API_URL}/graphql`,
       retryAttempts: 10,
       shouldRetry: () => true,
     });

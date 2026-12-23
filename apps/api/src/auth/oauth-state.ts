@@ -9,7 +9,8 @@ const STATE_COOKIE_OPTIONS = {
   secure: process.env.NODE_ENV === 'production',
   // "lax" still sends the cookie when the provider redirects back.
   sameSite: 'lax' as const,
-  path: '/auth',
+  // The callback may come through the site's /api proxy, not only to /auth.
+  path: '/',
 };
 const STATE_MAX_AGE_MS = 10 * 60 * 1000;
 

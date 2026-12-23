@@ -2,9 +2,9 @@
 
 import { useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
+import { API_URL } from "@/lib/api-url";
 import { uploadAvatar } from "../api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 interface AvatarUploaderProps {
   avatarUrl: string | null;
