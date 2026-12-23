@@ -8,6 +8,7 @@ import {
   replaceCartItemProduct as replaceProductRequest,
   removeCartItem as removeItemRequest,
 } from "./api";
+import { useCartCountStore } from "@/stores/cart-count-store";
 import type { CartItem } from "./types";
 
 interface UseCartResult {
@@ -33,7 +34,7 @@ export function useCart(): UseCartResult {
         if (isMounted) setItems(data);
       })
       .catch(() => {
-        if (isMounted) setError("Error loading cart.");
+        if (isMounted) setError("Не вдалося завантажити кошик.");
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);
@@ -43,6 +44,11 @@ export function useCart(): UseCartResult {
       isMounted = false;
     };
   }, []);
+
+  const setCartCount = useCartCountStore((state) => state.setCount);
+  useEffect(() => {
+    if (!isLoading && !error) setCartCount(items.length);
+  }, [items.length, isLoading, error, setCartCount]);
 
   const addItem = useCallback(async (productId: string, quantity = 1) => {
     const item = await addToCartRequest(productId, quantity);
