@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { eq, and } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { users, telegramLinkTokens } from '@pricerush/shared-types';
 import * as schema from '@pricerush/shared-types';
@@ -100,15 +100,7 @@ export class TelegramLinkService {
       };
     }
 
-    if (record.usedAt) {
-      this.logger.warn(`Already redeemed link token from chat ${stringChatId}`);
-      return {
-        success: false,
-        message:
-          '⚠️ <b>Цей токен уже був використаний.</b>\n' +
-          'Якщо ви хочете повторно прив\'язати акаунт, згенеруйте нове посилання в кабінеті.',
-      };
-    }
+    if (record.usedAt) return this.alreadyUsed(stringChatId);
 
     const now = new Date();
     if (new Date(record.expiresAt) < now) {
@@ -121,15 +113,23 @@ export class TelegramLinkService {
       };
     }
 
-    await this.db
-      .update(users)
-      .set({ telegramChatId: stringChatId })
-      .where(eq(users.id, record.userId));
+    // The token is claimed first, and only while still unused: of two /start
+    // messages sent at once, the second one updates no row and is refused.
+    const claimed = await this.db.transaction(async (tx) => {
+      const [token] = await tx
+        .update(telegramLinkTokens)
+        .set({ usedAt: now })
+        .where(and(eq(telegramLinkTokens.id, record.id), isNull(telegramLinkTokens.usedAt)))
+        .returning({ id: telegramLinkTokens.id });
+      if (!token) return false;
 
-    await this.db
-      .update(telegramLinkTokens)
-      .set({ usedAt: now })
-      .where(eq(telegramLinkTokens.id, record.id));
+      await tx
+        .update(users)
+        .set({ telegramChatId: stringChatId })
+        .where(eq(users.id, record.userId));
+      return true;
+    });
+    if (!claimed) return this.alreadyUsed(stringChatId);
 
     this.logger.log(
       `Successfully linked user ${record.userId} with Telegram chatId ${stringChatId}`,
@@ -141,6 +141,16 @@ export class TelegramLinkService {
       message:
         '✅ <b>Telegram успішно підключено!</b>\n\n' +
         'Тепер ви будете оперативно отримувати сповіщення, щойно з\'явиться знижка на товари з вашого списку обраного.',
+    };
+  }
+
+  private alreadyUsed(chatId: string): TelegramLinkResult {
+    this.logger.warn(`Already redeemed link token from chat ${chatId}`);
+    return {
+      success: false,
+      message:
+        '⚠️ <b>Цей токен уже був використаний.</b>\n' +
+        'Якщо ви хочете повторно прив\'язати акаунт, згенеруйте нове посилання в кабінеті.',
     };
   }
 }

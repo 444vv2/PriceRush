@@ -177,16 +177,20 @@ function discountPercentOf(
 }
 
 async function main() {
-  // One transaction: if any insert fails the deletes roll back too, instead
-  // of leaving the database without stores, products or prices.
+  // Only adds what is missing, never deletes: the database may already hold
+  // collected prices. One transaction, so a failed insert leaves nothing behind.
   await db.transaction(async (tx) => {
-    await tx.delete(prices);
-    await tx.delete(products);
-    await tx.delete(stores);
-
     console.log(`Сідинг ${lvivStores.length} мереж...`);
-    const insertedStores = await tx.insert(stores).values(lvivStores).returning();
-    const storeIdByChain = new Map(insertedStores.map((s) => [s.chain, s.id]));
+    await tx.insert(stores).values(lvivStores).onConflictDoNothing({ target: stores.chain });
+
+    const [existingProduct] = await tx.select({ id: products.id }).from(products).limit(1);
+    if (existingProduct) {
+      console.log('Товари вже є в базі - демо-товари й ціни пропущено.');
+      return;
+    }
+
+    const allStores = await tx.select().from(stores);
+    const storeIdByChain = new Map(allStores.map((s) => [s.chain, s.id]));
 
     console.log(`Сідинг ${Object.keys(lvivProducts).length} товарів...`);
     const productKeys = Object.keys(lvivProducts) as ProductKey[];
