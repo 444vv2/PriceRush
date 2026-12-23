@@ -9,6 +9,18 @@ function extractExternalId(href: string): string {
   return path.match(/-(\d+)$/)?.[1] ?? '';
 }
 
+/** The offer that needs the fewest pieces, out of "71.90 грн" + "від 2 шт" pairs. */
+function bulkOffer(prices: string[], conditions: string[], price: number | null) {
+  const offers = conditions.flatMap((condition, i) => {
+    const minQuantity = Number(condition.match(/від\s*(\d+)\s*шт/i)?.[1]);
+    const bulkPrice = parsePrice(prices[i]);
+    return minQuantity > 1 && bulkPrice !== null && price !== null && bulkPrice < price
+      ? [{ price: bulkPrice, minQuantity }]
+      : [];
+  });
+  return offers.sort((a, b) => a.minQuantity - b.minQuantity)[0] ?? null;
+}
+
 export class SilpoParser {
   parse(html: string): RawSilpoProduct[] {
     const $ = cheerio.load(html);
@@ -38,6 +50,17 @@ export class SilpoParser {
         ? parseInt(discountText.replace(/[^\d]/g, ''), 10) || null
         : null;
 
+      const texts = (selector: string) =>
+        card
+          .find(selector)
+          .toArray()
+          .map((node) => $(node).text());
+      const bulk = bulkOffer(
+        texts('.product-card-offer__price'),
+        texts('.product-card-offer__value'),
+        price,
+      );
+
       const weight =
         card
           .find('.ft-typo-14-semibold span, .ft-typo-16-semibold span')
@@ -56,6 +79,7 @@ export class SilpoParser {
           price,
           oldPrice,
           discountPercent,
+          bulk,
           url,
           imageUrl,
         });
