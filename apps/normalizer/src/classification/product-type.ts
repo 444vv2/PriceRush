@@ -36,7 +36,7 @@ interface TitleRule {
 }
 
 const LAUNDRY = /прання|посуд|білизн|посудомий|унітаз|чищенн|миття|підлог|скла|плит|кухн/;
-const BODY = /душ|волосс|тіла|обличч|рук|інтимн|бород|гоління|шкір/;
+const BODY = /душ|волосс|тіла|обличч|рук|інтимн|бород|гоління|шкір|для губ(?!к)|масаж|кутикул|макіяж|вмиванн|гідрофільн/;
 
 // Order matters only between rules that match the same word.
 const TITLE_RULES: TitleRule[] = [
