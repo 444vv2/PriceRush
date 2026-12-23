@@ -12,7 +12,7 @@ import { priceAlerts, products } from '@pricerush/shared-types';
 import { DRIZZLE } from '../db/drizzle.module';
 import { KafkaProducerService } from '../kafka/producer';
 import { PricesService } from '../prices/prices.service';
-import { isCurrentOffer } from './is-current-offer';
+import { isCurrentOffer } from '../prices/is-current-offer';
 import { productSelect, ProductsService } from '../products/products.service';
 
 const PRICE_FORMAT = /^\d{1,6}(\.\d{1,2})?$/;
