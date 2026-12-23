@@ -1,0 +1,2 @@
+ALTER TABLE "stores" ADD COLUMN "retailer_id" text NOT NULL;--> statement-breakpoint
+ALTER TABLE "product_aliases" ADD CONSTRAINT "product_aliases_raw_name_store_chain_unique" UNIQUE("raw_name","store_chain");

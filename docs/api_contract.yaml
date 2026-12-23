@@ -1,23 +1,26 @@
 openapi: 3.0.3
 info:
-  title: PricePulse Lviv — Auth API
-  version: 0.1.0
+  title: PriceRush REST API
+  version: 1.0.0
   description: >
-    REST-контракт для автентифікації. Решта публічного API (продукти, ціни, магазини,
-    алерти, subscriptions) — GraphQL, див. schema.graphql. Auth залишений на REST
-    свідомо: простіше працювати з refresh-токеном у httpOnly cookie.
+    Вхід, профіль, аватар і прив'язка Telegram. Решта API — GraphQL на /graphql,
+    схема в apps/api/src/schema.gql. REST залишено для входу, бо refresh token
+    передається в cookie httpOnly.
 
 servers:
   - url: http://localhost:3001
 
 tags:
-  - name: Auth
+  - name: Сесія
+  - name: Вхід через провайдера
+  - name: Профіль
+  - name: Telegram
 
 paths:
   /auth/register:
     post:
-      tags: [Auth]
-      summary: Реєстрація нового користувача
+      tags: [Сесія]
+      summary: Реєстрація з паролем
       requestBody:
         required: true
         content:
@@ -26,26 +29,21 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email:
-                  type: string
-                  format: email
+                email: { type: string, format: email, maxLength: 254 }
                 password:
                   type: string
                   minLength: 8
+                  description: Щонайбільше 72 байти в UTF-8
+                name: { type: string }
       responses:
-        '201':
-          description: Користувача створено
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthResponse'
-        '409':
-          description: Email вже зареєстрований
+        '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /auth/login:
     post:
-      tags: [Auth]
-      summary: Логін і отримання пари токенів
+      tags: [Сесія]
+      summary: Вхід із паролем
       requestBody:
         required: true
         content:
@@ -54,54 +52,133 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email:
-                  type: string
-                password:
-                  type: string
+                email: { type: string }
+                password: { type: string }
       responses:
-        '200':
-          description: Успішний логін
+        '201': { $ref: '#/components/responses/Session' }
+        '401':
+          description: Неправильна пошта або пароль. Відповідь однакова, чи є така пошта, чи ні
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/AuthResponse'
-        '401':
-          description: Невірний email або пароль
+              schema: { $ref: '#/components/schemas/Error' }
 
   /auth/refresh:
     post:
-      tags: [Auth]
-      summary: Оновлення access token через refresh token
-      security:
-        - refreshCookie: []
+      tags: [Сесія]
+      summary: Нова пара токенів за refresh cookie
+      description: 'Без cookie повертає `accessToken: null`, із простроченим чи підробленим токеном — 401.'
+      security: [{ refreshCookie: [] }]
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      tags: [Сесія]
+      summary: Стерти refresh cookie
+      description: Сам токен не відкликається і діє до кінця свого строку.
+      responses:
+        '201': { $ref: '#/components/responses/Success' }
+
+  /auth/google:
+    get:
+      tags: [Вхід через провайдера]
+      summary: Почати вхід через Google
+      parameters: [{ $ref: '#/components/parameters/ReturnTo' }]
+      responses:
+        '302': { description: Перехід на сторінку Google }
+
+  /auth/google/callback:
+    get:
+      tags: [Вхід через провайдера]
+      summary: Повернення від Google
+      responses:
+        '302': { $ref: '#/components/responses/OAuthRedirect' }
+
+  /auth/github:
+    get:
+      tags: [Вхід через провайдера]
+      summary: Почати вхід через GitHub
+      parameters: [{ $ref: '#/components/parameters/ReturnTo' }]
+      responses:
+        '302': { description: Перехід на сторінку GitHub }
+
+  /auth/github/callback:
+    get:
+      tags: [Вхід через провайдера]
+      summary: Повернення від GitHub
+      responses:
+        '302': { $ref: '#/components/responses/OAuthRedirect' }
+
+  /auth/me:
+    get:
+      tags: [Профіль]
+      summary: Поточний користувач
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: Новий access token
+          description: Профіль
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /auth/avatar:
+    post:
+      tags: [Профіль]
+      summary: Завантажити аватар
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG, WebP або GIF, до 5 МБ
+      responses:
+        '201':
+          description: Адреса файлу відносно api
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  accessToken:
-                    type: string
+                  avatarUrl: { type: string, example: /uploads/avatars/1798014379538-42.png }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
 
-  /auth/telegram/webhook:
+  /auth/telegram/link:
     post:
-      tags: [Auth]
-      summary: >
-        Webhook для Telegram-бота (обробляється сервісом notifier, не api).
-        Приймає /start {linkToken}, читає telegram:link:{token} з Redis,
-        зберігає chatId у User.telegramChatId.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              description: Стандартний Update-об'єкт Telegram Bot API
+      tags: [Telegram]
+      summary: Одноразове посилання для прив'язки бота
+      security: [{ bearerAuth: [] }]
       responses:
-        '200':
-          description: OK
+        '201':
+          description: Посилання діє 15 хвилин
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  link: { type: string, example: 'https://t.me/<бот>?start=<token>' }
+                  expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /auth/telegram/unlink:
+    post:
+      tags: [Telegram]
+      summary: Відв'язати Telegram
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Error' }
 
 components:
   securitySchemes:
@@ -109,22 +186,67 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Використовується для всіх GraphQL-запитів (schema.graphql)
+      description: Access token на 15 хвилин. Той самий для GraphQL
     refreshCookie:
       type: apiKey
       in: cookie
       name: refreshToken
 
+  parameters:
+    ReturnTo:
+      name: returnTo
+      in: query
+      description: Куди повернути на сайті. Лише шлях цього сайту, інакше /dashboard
+      schema: { type: string, example: /favorites }
+
+  responses:
+    Session:
+      description: Access token у тілі, refresh token на 7 днів у cookie refreshToken
+      headers:
+        Set-Cookie:
+          schema: { type: string }
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              accessToken: { type: string, nullable: true }
+    Success:
+      description: Виконано
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean }
+    OAuthRedirect:
+      description: >
+        Успіх: перехід на /auth/callback сайту з returnTo і cookie refreshToken.
+        Невдача: /login?error=account_exists (пошта вже зайнята) або
+        /login?error=sign_in_expired (вхід почато не в цьому браузері або застарів).
+      headers:
+        Location:
+          schema: { type: string }
+    Error:
+      description: Помилка
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
   schemas:
-    AuthResponse:
+    Me:
       type: object
       properties:
-        accessToken:
-          type: string
-        user:
-          type: object
-          properties:
-            id:
-              type: string
-            email:
-              type: string
+        id: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string, nullable: true }
+        avatarUrl: { type: string, nullable: true }
+        hasPassword: { type: boolean }
+        telegramChatId: { type: string, nullable: true }
+        isTelegramLinked: { type: boolean }
+    Error:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        message: { type: string }
+        error: { type: string }

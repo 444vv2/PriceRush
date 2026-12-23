@@ -1,0 +1,13 @@
+import 'dotenv/config';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.createApplicationContext(AppModule);
+  app.enableShutdownHooks();
+}
+
+bootstrap().catch((err) => {
+  console.error('Collector failed to start:', err);
+  process.exit(1);
+});
