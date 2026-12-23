@@ -8,7 +8,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
 import * as schema from '@pricerush/shared-types';
@@ -208,6 +208,11 @@ export class AuthService {
   async generateTelegramLink(userId: string) {
     const token = randomBytes(16).toString('hex');
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    // Every request adds a row; clear the ones that can no longer be used.
+    await this.db
+      .delete(telegramLinkTokens)
+      .where(and(eq(telegramLinkTokens.userId, userId), lt(telegramLinkTokens.expiresAt, new Date())));
 
     // Only the hash is stored, so a database copy cannot redeem the link.
     // Must match hashLinkToken in apps/notifier telegram-link.service.
