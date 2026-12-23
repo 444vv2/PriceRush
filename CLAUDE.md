@@ -3,7 +3,7 @@
 Порівняння цін у супермаркетах Львова (АТБ, Сільпо, Рукавичка, Близенько, Novus/Metro/Auchan через zakaz.ua).
 npm-workspaces монорепо, TypeScript скрізь. Event-driven пайплайн: **api (cron) → Kafka → collector → Kafka → normalizer → Postgres + Kafka/Redis → api (GraphQL WS) / notifier (Telegram)**.
 
-Детальна архітектура й контракти: `docs/ARСHITECTURE.MD` (у назві **кирилична «С»**), `docs/api_contract.yaml`, `docs/schema.graphql`, `EE.MD`.
+Документація: `docs/ARCHITECTURE.md` (як працює), `docs/DEVELOPMENT.md` (оточення, команди, проблеми), `docs/ROADMAP.md` (чого бракує, пріоритети), `docs/api_contract.yaml` (REST), `apps/api/src/schema.gql` (GraphQL). `EE.MD` — особисті нотатки власника, не змінювати.
 
 ## Структура
 
@@ -14,8 +14,8 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 | `apps/normalizer` | Plain Node-скрипт (не Nest, хоч є `app.module.ts`): consumer `raw-prices` → матчинг товару → `prices` → Kafka `price-events` + Redis `prices:updates` | `npm start -w normalizer` (tsx) |
 | `apps/notifier` | NestJS: Telegram-бот (`/start <token>` прив'язка акаунта), сповіщення за `price_alerts`: знижка від основної ціни (`oldPrice`) або цільова ціна; надіслане пам'ятає `alert_notifications`, повтор лише коли дешевше або акції не було 3 дні. Порт 3004 | `npm run dev -w notifier` |
 | `apps/web` | Next.js 16 App Router (Turbopack), React 19, Tailwind, Zustand, `graphql-request`, graphql-ws. Код по фічах у `src/features/*` | `npm run dev -w my-app` (пакет так і названий) |
-| `packages/shared-types` | Drizzle-схема БД (`schema.ts`), Kafka-топіки/повідомлення, Redis-канали, `isRealBarcode`. Імпорт як `@pricerush/shared-types` | збирається в `dist/` через `prebuild` api/collector/normalizer |
-| `apps/api/drizzle` | SQL-міграції (0000–0009) + snapshots — **єдине місце міграцій** для всієї БД | `drizzle.config.ts` в api |
+| `packages/shared-types` | Drizzle-схема БД (`schema.ts`), Kafka-топіки/повідомлення, Redis-канали, `isRealBarcode`. Імпорт як `@pricerush/shared-types` | `npm run build -w @pricerush/shared-types`; `prebuild` спрацьовує лише для `build`, не для `dev` |
+| `apps/api/drizzle` | SQL-міграції + snapshots — **єдине місце міграцій** для всієї БД | `drizzle.config.ts` в api |
 | `infra/postgres/init` | порожня (bind-mount у compose); `pg_trgm` створює міграція `0000` | |
 
 Інфра: `docker compose up -d` — postgres:16, redis:7, zookeeper + cp-kafka 7.6.1 (host `localhost:9092`, internal `kafka:29092`), kafka-ui `:8080`. Сидинг магазинів: `npm run db:seed -w api` (без нього normalizer падає з `Store with chain=... not found`).
@@ -30,9 +30,9 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 | Redis pub/sub `prices:updates` | normalizer `redis/publisher.ts` | api `RedisSubscriberService` → `pubSub` `priceUpdated` / `storeDiscountAdded`, інвалідація `cache:top-discounts:<storeId>` | `PriceUpdatePubSubPayload` |
 | GraphQL WS (`graphql-ws`) | api `PricesResolver` `@Subscription` | web `usePriceComparison` | |
 
-Тип і бренд товару (normalizer): `classification/product-type.ts` відносить товар до одного з `PRODUCT_TYPES` (shared-types) за категорією zakaz або першим словом назви; бренд — `trademark` від zakaz або пошук у реєстрі `brands` цілими словами (`matching/brand-registry.ts`). Для наявних товарів: `npm run backfill:types -w normalizer`. Сторінка магазину фільтрує через `storeDiscounts(filter)` + `storeFacets` (API), фільтри живуть в URL.
+Тип і бренд товару (normalizer): `classification/product-type.ts` відносить товар до одного з `PRODUCT_TYPES` (shared-types) за категорією zakaz або першим словом назви; бренд — `trademark` від zakaz або пошук у реєстрі `brands` цілими словами (`matching/brand-registry.ts`). `backfill:types` на робочій базі не запускати: псує частину брендів і типів (див. ROADMAP). Сторінка магазину фільтрує через `storeDiscounts(filter)` + `storeFacets` (API), фільтри живуть в URL.
 
-Матчинг товару (normalizer `matching/product-matcher.ts`): alias мережі → barcode (лише `isRealBarcode`) → `normalizedKey` (бренд + вага + ключові слова) → pg_trgm `similarity > 0.5` з фільтром ваги → створення нового товару + alias. Ціна пишеться лише коли `detectPriceDiff` бачить зміну.
+Матчинг товару (normalizer `matching/product-matcher.ts`): alias мережі → barcode (лише `isRealBarcode`) → `normalizedKey` (бренд + уся очищена назва + вага) → pg_trgm `similarity > 0.5` з фільтром ваги → створення нового товару + alias. Ціна пишеться лише коли `detectPriceDiff` бачить зміну.
 
 ## Граф модулів
 
@@ -56,16 +56,11 @@ flowchart LR
   st[packages/shared-types] --- api & col & norm & notif
 ```
 
-## Стан робіт (на 2026-12-22, гілка `feat/new-collectors-html-parse`)
+## Стан робіт
 
-**Зроблено:** auth (JWT/refresh, Google, GitHub, аватари), GraphQL: stores/products/prices/cart/favorites/price-history + subscriptions; 5 колекторів (zakaz, atb, rukavychka, blyzenko, silpo) з тестами парсерів; normalizer з каскадним матчингом і тестами; Redis-міст для realtime; Telegram-прив'язка (api генерує токен `POST /auth/telegram/link`, notifier обробляє `/start`); web: каталог, пошук, сторінка товару з порівнянням, кошик-оптимізатор, магазини, обране, акаунт.
+Зроблене, прогалини й пріоритети — лише в `docs/ROADMAP.md`. Закрив пункт — видали його звідти; змінив поведінку — онови `docs/ARCHITECTURE.md`.
 
-**Недороблено:**
-- Telegram: `TELEGRAM_BOT_TOKEN` потрібен у `apps/notifier/.env`, `TELEGRAM_BOT_USERNAME` і там, і в `apps/api/.env` (API будує посилання прив'язки). Polling увімкнено, якщо не задати `TELEGRAM_POLLING=false`; одночасно може працювати лише один notifier на токен.
-- ATB: немає штрихкоду (TODO у `atb-row-mapper.ts`, потрібна сторінка товару).
-- Генерація Telegram-токена продубльована в `api/auth.service.ts` і `notifier/telegram-link.service.ts`.
-
-**Відсутнє:** CI (`.github/` нема), Dockerfile для apps (compose піднімає лише інфру), тести в api і web (у Nest-аппах скрипт `test:e2e` посилається на неіснуючий `test/`), dead-letter/ретраї в normalizer (помилка = `throw` → consumer крутить те саме повідомлення), main на GitHub містить лише initial commit — уся робота в feature-гілках і незакомічених змінах.
+Важливе для роботи: одночасно може працювати лише один notifier на Telegram-токен; `prices.collected_at` — час зміни ціни, а не останнього збору; робоча гілка — `dev`, нові гілки від неї.
 
 ## Правила для мене
 
