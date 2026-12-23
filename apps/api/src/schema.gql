@@ -30,6 +30,15 @@ type FacetCount {
 type Mutation {
   addFavorite(productId: ID!): Boolean!
   addToCart(productId: ID!, quantity: Int! = 1): CartItem!
+
+  """Creates the alert, or replaces the one set for this product"""
+  createPriceAlert(
+    """Defaults to true only when there is no targetPrice"""
+    notifyOnAnyDrop: Boolean
+    productId: ID!
+    targetPrice: Decimal
+  ): PriceAlert!
+  deletePriceAlert(id: ID!): Boolean!
   removeCartItem(cartItemId: ID!): Boolean!
   removeFavorite(productId: ID!): Boolean!
   replaceCartItemProduct(cartItemId: ID!, productId: ID!): CartItem!
@@ -49,6 +58,14 @@ type Price {
 
   """Last day of the promo price (YYYY-MM-DD), when known"""
   validUntil: String
+}
+
+type PriceAlert {
+  createdAt: DateTime!
+  id: ID!
+  notifyOnAnyDrop: Boolean!
+  product: Product!
+  targetPrice: Decimal
 }
 
 enum PriceHistoryPeriod {
@@ -78,6 +95,7 @@ type Product {
 
 type Query {
   isFavorited(productId: ID!): Boolean!
+  myAlerts: [PriceAlert!]!
   myCart: [CartItem!]!
   myFavorites: [Product!]!
   priceComparison(productId: ID!): [Price!]!

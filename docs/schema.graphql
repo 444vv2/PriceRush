@@ -98,7 +98,8 @@ type Mutation {
   createPriceAlert(
     productId: ID!
     targetPrice: Decimal
-    notifyOnAnyDrop: Boolean = true
+    "Без значення: true, якщо targetPrice не задано, інакше false"
+    notifyOnAnyDrop: Boolean
   ): PriceAlert!
 
   deletePriceAlert(id: ID!): Boolean!
