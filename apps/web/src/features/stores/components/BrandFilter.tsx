@@ -39,24 +39,24 @@ export function BrandFilter({ brands, selected, onChange }: BrandFilterProps) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={`Пошук серед ${brands.length} брендів`}
-        className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm focus:border-green-500 focus:outline-none"
+        className="w-full min-h-11 rounded-full border border-muted bg-board px-4 focus:border-accent focus:outline-none"
       />
       <ul className="max-h-56 space-y-0.5 overflow-y-auto">
         {shown.map((b) => (
           <li key={b.value}>
-            <label className="flex items-center gap-2 rounded px-1 py-0.5 text-sm text-gray-700 hover:bg-gray-50">
+            <label className="flex items-center gap-2 rounded px-1 py-0.5 text-base hover:bg-line/50">
               <input
                 type="checkbox"
                 checked={chosen.has(b.value.toLowerCase())}
                 onChange={() => toggle(b.value)}
-                className="h-4 w-4 accent-green-600"
+                className="h-4 w-4 accent-accent"
               />
               <span className="flex-1 truncate">{b.value}</span>
-              <span className="text-xs text-gray-400">{b.count}</span>
+              <span className="text-sm text-muted">{b.count}</span>
             </label>
           </li>
         ))}
-        {shown.length === 0 && <li className="px-1 text-sm text-gray-400">Нічого не знайдено</li>}
+        {shown.length === 0 && <li className="px-1 text-sm text-muted">Нічого не знайдено</li>}
       </ul>
     </div>
   );

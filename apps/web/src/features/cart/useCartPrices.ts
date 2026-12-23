@@ -40,7 +40,7 @@ export function useCartPrices(items: CartItem[]): UseCartPricesResult {
         if (isMounted) setPricesByProduct(data);
       })
       .catch(() => {
-        if (isMounted) setError("Error loading prices for the cart.");
+        if (isMounted) setError("Не вдалося завантажити ціни для кошика.");
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);

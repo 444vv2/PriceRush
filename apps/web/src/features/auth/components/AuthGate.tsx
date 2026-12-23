@@ -24,7 +24,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (!hasToken) {
     return (
-      <p role="status" className="p-6 text-sm text-gray-500">
+      <p role="status" className="p-6 text-muted">
         Завантаження…
       </p>
     );

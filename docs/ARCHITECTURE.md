@@ -125,13 +125,13 @@ sequenceDiagram
 
 ## Сайт
 
-Сторінки лежать у `apps/web/src/app`, логіка по функціях у `apps/web/src/features`: `account`, `alerts`, `auth`, `cart`, `catalog`, `favorites`, `products`, `search`, `stores`.
+Сторінки лежать у `apps/web/src/app`, логіка по функціях у `apps/web/src/features`: `account`, `alerts`, `auth`, `cart`, `catalog`, `favorites`, `products`, `promos`, `search`, `stores`. Кольори й шрифти оформлення задані в `app/globals.css` (`@theme`).
 
 | Адреса | Що там |
 |---|---|
 | `/login`, `/register`, `/auth/callback` | Вхід і реєстрація |
-| `/dashboard` | Пошук і список мереж |
+| `/dashboard` | Табло: календар на 21 день, скільки акцій коли закінчується (`promoCalendar`), і товари вибраного дня (`promosEndingOn`). День зберігається в адресі: `?day=YYYY-MM-DD`. Логотипи мереж ховають мережу на табло, сторінці товару й у кошику |
 | `/products/[productId]` | Ціни в мережах, історія, сповіщення |
 | `/stores/[storeId]` | Знижки мережі з фільтрами; фільтри зберігаються в адресі |
-| `/cart`, `/cart/[storeId]` | Вартість кошика по мережах |
+| `/cart` | Вартість кошика по мережах і список для вибраної. Першою стоїть мережа, де є найбільше товарів, а серед рівних дешевша |
 | `/favorites`, `/account` | Улюблені; профіль, Telegram, мої сповіщення |

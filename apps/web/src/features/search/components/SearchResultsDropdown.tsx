@@ -1,5 +1,7 @@
-import Image from "next/image";
 import type { ProductWithLowestPrice } from "@/features/catalog/types";
+import { ProductPhoto } from "@/components/ui/ProductPhoto";
+import { formatPrice } from "@/lib/format";
+import { SEARCH_LIMIT } from "../api";
 
 interface SearchResultsDropdownProps {
   results: ProductWithLowestPrice[];
@@ -13,11 +15,16 @@ export function SearchResultsDropdown({
   onSelect,
 }: SearchResultsDropdownProps) {
   return (
-    <div className="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg">
-      {isLoading && <p className="px-4 py-3 text-sm text-gray-500">Searching…</p>}
+    // On phones the list is wider than the field, which shares its row with the logo.
+    // Without preventDefault, dragging the scrollbar takes focus from the field and closes the list.
+    <div
+      onMouseDown={(event) => event.preventDefault()}
+      className="absolute right-0 z-20 mt-2 max-h-[70vh] w-[calc(100vw-2rem)] overflow-y-auto rounded-[14px] border border-line bg-panel shadow-xl shadow-black/30 sm:w-full"
+    >
+      {isLoading && <p className="px-4 py-3 text-muted">Шукаємо…</p>}
 
       {!isLoading && results.length === 0 && (
-        <p className="px-4 py-3 text-sm text-gray-500">No results found.</p>
+        <p className="px-4 py-3 text-muted">Нічого не знайдено.</p>
       )}
 
       {!isLoading &&
@@ -26,40 +33,21 @@ export function SearchResultsDropdown({
             key={product.id}
             type="button"
             onMouseDown={() => onSelect(product.id)}
-            className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-gray-50"
+            className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-line/50"
           >
-            <ProductThumbnail imageUrl={product.imageUrl} name={product.name} />
-
-            <span className="flex-1 truncate">{product.name}</span>
-
+            <ProductPhoto imageUrl={product.imageUrl} size={44} />
+            <span className="line-clamp-2 flex-1 leading-snug">{product.name}</span>
             {product.lowestPrice && (
-              <span className="shrink-0 text-gray-500">
-                from {product.lowestPrice.price} грн
+              <span className="shrink-0 font-display text-lg font-semibold text-accent">
+                {formatPrice(product.lowestPrice.price)}
               </span>
             )}
           </button>
         ))}
+
+      {!isLoading && results.length === SEARCH_LIMIT && (
+        <p className="px-4 py-3 text-muted">Показано перші {SEARCH_LIMIT}. Щоб знайти інше, уточніть запит.</p>
+      )}
     </div>
-  );
-}
-
-interface ProductThumbnailProps {
-  imageUrl: string | null;
-  name: string;
-}
-
-function ProductThumbnail({ imageUrl, name }: ProductThumbnailProps) {
-  if (!imageUrl) {
-    return <div className="h-8 w-8 shrink-0 rounded-md bg-gray-100" />;
-  }
-
-  return (
-    <Image
-      src={imageUrl}
-      alt={name}
-      width={32}
-      height={32}
-      className="h-8 w-8 shrink-0 rounded-md object-cover"
-    />
   );
 }

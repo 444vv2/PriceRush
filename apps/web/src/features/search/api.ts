@@ -26,10 +26,13 @@ interface SearchProductsResponse {
   searchProducts: ProductWithLowestPrice[];
 }
 
-export async function searchProducts(query: string, limit = 8) {
+/** A full list of this length means there may be more matches. */
+export const SEARCH_LIMIT = 30;
+
+export async function searchProducts(query: string) {
   const data = await graphqlClient.request<SearchProductsResponse>(
     SEARCH_PRODUCTS_QUERY,
-    { query, limit },
+    { query, limit: SEARCH_LIMIT },
   );
   return data.searchProducts;
 }

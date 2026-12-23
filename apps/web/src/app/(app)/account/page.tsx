@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useCurrentUser } from "@/features/account/useCurrentUser";
 import { ProfileCard } from "@/features/account/components/ProfileCard";
 import { AvatarUploader } from "@/features/account/components/AvatarUploader";
+import { Notice } from "@/components/ui/Notice";
+import { SignOutButton } from "@/features/auth/components/SignOutButton";
 import { MyAlerts } from "@/features/alerts/components/MyAlerts";
 import { TelegramLinkCard } from "@/features/account/components/TelegramLinkCard";
 
@@ -13,14 +15,8 @@ export default function AccountPage() {
     null,
   );
 
-  if (isLoading) {
-    return <p className="p-6 text-sm text-gray-500">Loading...</p>;
-  }
-
-  if (error) {
-    return <p className="p-6 text-sm text-red-600">{error}</p>;
-  }
-
+  if (isLoading) return <Notice>Завантаження…</Notice>;
+  if (error) return <Notice isError>{error}</Notice>;
   if (!user) {
     return null;
   }
@@ -28,9 +24,9 @@ export default function AccountPage() {
   const avatarUrl = uploadedAvatarUrl ?? user.avatarUrl;
 
   return (
-    <div className="grid gap-8 p-4 sm:p-6 xl:grid-cols-[28rem_minmax(0,1fr)]">
-      <div className="max-w-md space-y-6">
-        <h1 className="text-lg font-semibold">Account</h1>
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
+      <div className="space-y-5">
+        <h1 className="font-display text-[38px] leading-none font-bold sm:text-5xl">Акаунт</h1>
 
         <AvatarUploader
           avatarUrl={avatarUrl}
@@ -41,6 +37,8 @@ export default function AccountPage() {
         <ProfileCard user={user} />
 
         <TelegramLinkCard user={user} onChanged={refetch} />
+
+        <SignOutButton />
       </div>
 
       <MyAlerts />

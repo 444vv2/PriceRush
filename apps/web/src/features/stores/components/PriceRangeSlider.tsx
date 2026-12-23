@@ -38,9 +38,9 @@ export function PriceRangeSlider({ min, max, value, onChange }: PriceRangeSlider
   const thumb =
     "pointer-events-none absolute inset-x-0 top-0 h-2 w-full appearance-none bg-transparent " +
     "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 " +
-    "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-green-600 " +
+    "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-accent " +
     "[&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 " +
-    "[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-green-600";
+    "[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-accent";
 
   const left = (toStep(from, lo, max) / STEPS) * 100;
   const right = 100 - (toStep(to, lo, max) / STEPS) * 100;
@@ -48,9 +48,9 @@ export function PriceRangeSlider({ min, max, value, onChange }: PriceRangeSlider
   return (
     <div className="space-y-2">
       <div className="relative h-2">
-        <div className="absolute inset-0 rounded-full bg-gray-200" />
+        <div className="absolute inset-0 rounded-full bg-line" />
         <div
-          className="absolute h-2 rounded-full bg-green-500"
+          className="absolute h-2 rounded-full bg-accent"
           style={{ left: `${left}%`, right: `${right}%` }}
         />
         <input
@@ -76,7 +76,7 @@ export function PriceRangeSlider({ min, max, value, onChange }: PriceRangeSlider
           className={thumb}
         />
       </div>
-      <div className="flex justify-between text-xs text-gray-500">
+      <div className="flex justify-between text-sm text-muted">
         <span>{from.toFixed(2)} грн</span>
         <span>{to >= max ? `${max.toLocaleString("uk-UA")}+` : to.toFixed(2)} грн</span>
       </div>

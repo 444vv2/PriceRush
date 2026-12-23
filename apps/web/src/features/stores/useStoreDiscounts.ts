@@ -65,7 +65,7 @@ export function useStoreDiscounts(
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const isLoading = loadedKey !== requestKey && failedKey !== requestKey;
   const error =
-    failedKey === requestKey ? "Cannot load discounts for this store." : null;
+    failedKey === requestKey ? "Не вдалося завантажити акції цієї мережі." : null;
 
   useEffect(() => {
     let isMounted = true;

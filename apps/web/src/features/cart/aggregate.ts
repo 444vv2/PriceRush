@@ -46,8 +46,10 @@ export function buildStoreSummaries(
 
   addMissingLines(summariesByStoreId, cartItems);
 
+  // By total alone a chain with one product out of six would look the cheapest.
   return Array.from(summariesByStoreId.values()).sort(
-    (a, b) => a.totalPrice - b.totalPrice,
+    (a, b) =>
+      b.matchedItemCount - a.matchedItemCount || a.totalPrice - b.totalPrice,
   );
 }
 
@@ -76,6 +78,9 @@ function addMissingLines(
   summariesByStoreId: Map<string, StoreCartSummary>,
   cartItems: CartItem[],
 ) {
+  // Keep the order of the cart: a missing product stays in its place.
+  const position = new Map(cartItems.map((item, index) => [item.id, index]));
+
   for (const summary of summariesByStoreId.values()) {
     const matchedProductIds = new Set(
       summary.lines.map((line) => line.product.id),
@@ -91,5 +96,8 @@ function addMissingLines(
         });
       }
     }
+    summary.lines.sort(
+      (a, b) => position.get(a.cartItemId)! - position.get(b.cartItemId)!,
+    );
   }
 }

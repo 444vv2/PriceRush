@@ -31,7 +31,7 @@ export function AvatarUploader({
       const result = await uploadAvatar(file);
       onUploaded(result.avatarUrl);
     } catch {
-      setError("Cannot upload avatar. Please try again later.");
+      setError("Не вдалося завантажити фото. Спробуйте пізніше.");
     } finally {
       setIsUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -47,11 +47,11 @@ export function AvatarUploader({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={isUploading}
-          className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+          className="min-h-11 rounded-full border border-muted px-4 hover:border-accent hover:text-accent disabled:opacity-50"
         >
-          {isUploading ? "Uploading…" : "Change Photo"}
+          {isUploading ? "Завантажуємо…" : "Змінити фото"}
         </button>
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+        {error && <p className="mt-1 text-sm text-danger">{error}</p>}
         <input
           ref={inputRef}
           type="file"
@@ -72,7 +72,7 @@ interface AvatarPreviewProps {
 function AvatarPreview({ avatarUrl, displayName }: AvatarPreviewProps) {
   if (!avatarUrl) {
     return (
-      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 text-lg font-medium text-gray-500">
+      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-panel text-lg font-medium text-muted">
         {displayName.charAt(0).toUpperCase()}
       </span>
     );

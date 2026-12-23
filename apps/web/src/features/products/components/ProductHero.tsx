@@ -1,112 +1,22 @@
-import Image from "next/image";
-import type { Product, Price } from "@/features/catalog/types";
-import { PriceAlertButton } from "@/features/alerts/components/PriceAlertButton";
+import type { Product } from "@/features/catalog/types";
+import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { AddToCartButton } from "@/features/cart/components/AddToCartButton";
 import { FavoriteButton } from "@/features/favorites/components/FavoriteButton";
-import { calculateSavingsPercent } from "../format";
 
-interface ProductHeroProps {
-  product: Product;
-  visiblePrices: Price[];
-}
-
-export function ProductHero({ product, visiblePrices }: ProductHeroProps) {
-  const cheapest = visiblePrices[0] ?? null;
-  const mostExpensive = visiblePrices[visiblePrices.length - 1] ?? null;
-
+export function ProductHero({ product }: { product: Product }) {
   return (
-    <div className="flex flex-col gap-6 sm:flex-row">
-      <ProductImage imageUrl={product.imageUrl} name={product.name} />
-
-      <div className="flex flex-1 flex-col gap-3">
-        {product.category && (
-          <span className="text-xs uppercase tracking-wide text-gray-400">
-            {product.category}
-          </span>
-        )}
-
-        <div>
-          <h1 className="text-xl font-semibold">{product.name}</h1>
-          {product.brand && (
-            <p className="text-sm text-gray-500">{product.brand}</p>
-          )}
-        </div>
-
-        {cheapest && (
-          <PriceBlock cheapest={cheapest} mostExpensive={mostExpensive} />
-        )}
-
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
+      <ProductPhoto imageUrl={product.imageUrl} size={220} className="rounded-2xl" />
+      <div className="min-w-0 flex-1">
+        {product.brand && <p className="text-[17px] text-muted">{product.brand}</p>}
+        <h1 className="mt-1 mb-5 font-display text-[32px] leading-[1.08] font-bold text-balance sm:text-[44px]">
+          {product.name}
+        </h1>
+        <div className="flex flex-wrap gap-2.5">
           <AddToCartButton productId={product.id} />
           <FavoriteButton productId={product.id} />
-          <PriceAlertButton
-            productId={product.id}
-            currentPrice={cheapest?.price}
-          />
         </div>
       </div>
-    </div>
-  );
-}
-
-interface ProductImageProps {
-  imageUrl: string | null;
-  name: string;
-}
-
-function ProductImage({ imageUrl, name }: ProductImageProps) {
-  if (!imageUrl) {
-    return <div className="h-40 w-40 shrink-0 rounded-lg bg-gray-100" />;
-  }
-
-  return (
-    <Image
-      src={imageUrl}
-      alt={name}
-      width={160}
-      height={160}
-      className="h-40 w-40 shrink-0 rounded-lg border border-gray-100 object-contain p-2"
-    />
-  );
-}
-
-interface PriceBlockProps {
-  cheapest: Price;
-  mostExpensive: Price | null;
-}
-
-function PriceBlock({ cheapest, mostExpensive }: PriceBlockProps) {
-  const savingsPercent =
-    mostExpensive && mostExpensive.id !== cheapest.id
-      ? calculateSavingsPercent(
-          Number(cheapest.price),
-          Number(mostExpensive.price),
-        )
-      : 0;
-
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline gap-3">
-        <span className="text-3xl font-semibold text-green-600">
-          {cheapest.price} ₴
-        </span>
-        {cheapest.oldPrice && (
-          <span className="text-base text-gray-400 line-through">
-            {cheapest.oldPrice} ₴
-          </span>
-        )}
-      </div>
-
-      {savingsPercent > 0 && (
-        <p className="text-sm text-gray-500">
-          The cheapest price in{" "}
-          <span className="font-medium text-gray-700">
-            {cheapest.store.name}
-          </span>
-          {" · "}
-          {savingsPercent}% savings
-        </p>
-      )}
     </div>
   );
 }

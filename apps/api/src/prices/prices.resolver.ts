@@ -8,11 +8,12 @@ import {
   Resolver,
   Subscription,
 } from '@nestjs/graphql';
-import { Inject } from '@nestjs/common';
+import { BadRequestException, Inject } from '@nestjs/common';
 import { PubSub } from 'graphql-subscriptions';
 import { Price } from './models/price.model';
 import { DiscountPage } from './models/discount-page.model';
 import { StoreDiscountsFilter } from './models/store-discounts-filter.input';
+import { PromoDay } from './models/promo-day.model';
 import { StoreFacets } from './models/store-facets.model';
 import { Store } from '../stores/models/store.model';
 import { Product } from '../products/models/product.model';
@@ -56,6 +57,27 @@ export class PricesResolver {
   @Query(() => StoreFacets, { name: 'storeFacets' })
   storeFacets(@Args('storeId', { type: () => ID }) storeId: string) {
     return this.pricesService.findStoreFacets(storeId);
+  }
+
+  @Query(() => [PromoDay], { name: 'promoCalendar' })
+  promoCalendar() {
+    return this.pricesService.findPromoCalendar();
+  }
+
+  @Query(() => DiscountPage, { name: 'promosEndingOn' })
+  promosEndingOn(
+    @Args('date', { description: 'YYYY-MM-DD' }) date: string,
+    @Args('storeIds', { type: () => [ID], nullable: true, description: 'All stores when omitted' })
+    storeIds: string[] | null,
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
+  ) {
+    // Postgres would answer a malformed date with an internal error.
+    const parsed = new Date(date);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      throw new BadRequestException('date must be YYYY-MM-DD');
+    }
+    return this.pricesService.findPromosEndingOn(date, storeIds ?? undefined, page, limit);
   }
 
   @ResolveField(() => Store)

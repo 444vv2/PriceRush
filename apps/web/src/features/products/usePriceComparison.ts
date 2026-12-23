@@ -15,6 +15,7 @@ const PRICE_UPDATED_SUBSCRIPTION = `
       isPromo
       cardRestricted
       collectedAt
+      validUntil
       store {
         id
         name
@@ -61,7 +62,7 @@ export function usePriceComparison(
       })
       .catch(() => {
         if (isMounted) {
-          setError("Cannot load prices for this product.");
+          setError("Не вдалося завантажити ціни на цей товар.");
         }
       })
       .finally(() => {
