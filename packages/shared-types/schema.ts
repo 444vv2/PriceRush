@@ -7,6 +7,8 @@ import {
   boolean,
   index,
   unique,
+  integer,
+  date,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -15,6 +17,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   displayName: text("display_name"),
   avatarUrl: text("avatar_url"),
+  passwordHash: text("password_hash"),
   telegramChatId: text("telegram_chat_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -55,6 +58,8 @@ export const products = pgTable(
     imageUrl: text("image_url"),
     weightGrams: numeric("weight_grams"),
     normalizedKey: text("normalized_key"),
+    /** One of PRODUCT_TYPES, assigned by the normalizer's classifier. */
+    type: text("type").notNull().default("other"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
@@ -63,6 +68,43 @@ export const products = pgTable(
       sql`${t.canonicalName} gin_trgm_ops`,
     ),
     normalizedKeyIdx: index("product_normalized_key_idx").on(t.normalizedKey),
+    typeIdx: index("product_type_idx").on(t.type),
+  }),
+);
+
+export const cartItems = pgTable(
+  "cart_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull().default(1),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    uniqUserProduct: unique().on(t.userId, t.productId),
+  }),
+);
+
+export const favorites = pgTable(
+  "favorites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    uniqUserProduct: unique().on(t.userId, t.productId),
   }),
 );
 
@@ -97,6 +139,8 @@ export const prices = pgTable(
     isPromo: boolean("is_promo").notNull().default(false),
     cardRestricted: boolean("card_restricted").notNull().default(false),
     collectedAt: timestamp("collected_at").defaultNow().notNull(),
+    /** Last day the promo price is valid, when the retailer publishes it. */
+    validUntil: date("valid_until"),
   },
   (t) => ({
     productStoreTimeIdx: index("price_product_store_time_idx").on(
@@ -123,5 +167,28 @@ export const priceAlerts = pgTable("price_alerts", {
 export const brands = pgTable("brands", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Created by migration 0009; kept for the planned password recovery flow.
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const telegramLinkTokens = pgTable("telegram_link_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

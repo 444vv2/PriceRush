@@ -61,4 +61,17 @@ describe('RukavychkaParser', () => {
     const html = `<div>Немає спеціальних пропозицій</div>`;
     expect(new RukavychkaParser().parse(html)).toEqual([]);
   });
+
+  it('reads the last page number from pagination links', () => {
+    const html = `
+      <ul class="pagination">
+        <li><a href="https://market.rukavychka.ua/specials/?page=2">2</a></li>
+        <li><a href="https://market.rukavychka.ua/specials/?page=53">&gt;|</a></li>
+      </ul>
+    `;
+    const parser = new RukavychkaParser();
+
+    expect(parser.parseLastPage(html)).toBe(53);
+    expect(parser.parseLastPage('<div></div>')).toBe(1);
+  });
 });

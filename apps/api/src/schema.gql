@@ -2,6 +2,13 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type CartItem {
+  id: ID!
+  product: Product!
+  productId: ID!
+  quantity: Int!
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -15,6 +22,20 @@ type DiscountPage {
   total: Int!
 }
 
+type FacetCount {
+  count: Int!
+  value: String!
+}
+
+type Mutation {
+  addFavorite(productId: ID!): Boolean!
+  addToCart(productId: ID!, quantity: Int! = 1): CartItem!
+  removeCartItem(cartItemId: ID!): Boolean!
+  removeFavorite(productId: ID!): Boolean!
+  replaceCartItemProduct(cartItemId: ID!, productId: ID!): CartItem!
+  updateCartItemQuantity(cartItemId: ID!, quantity: Int!): CartItem!
+}
+
 type Price {
   cardRestricted: Boolean!
   collectedAt: DateTime!
@@ -25,6 +46,20 @@ type Price {
   price: Decimal!
   product: Product!
   store: Store!
+
+  """Last day of the promo price (YYYY-MM-DD), when known"""
+  validUntil: String
+}
+
+enum PriceHistoryPeriod {
+  MONTH
+  WEEK
+  YEAR
+}
+
+type PricePoint {
+  averagePrice: String!
+  date: String!
 }
 
 type Product {
@@ -36,12 +71,20 @@ type Product {
   lowestPrice: Price
   name: String!
   prices: [Price!]!
+
+  """One of PRODUCT_TYPES"""
+  type: String!
 }
 
 type Query {
+  isFavorited(productId: ID!): Boolean!
+  myCart: [CartItem!]!
+  myFavorites: [Product!]!
   priceComparison(productId: ID!): [Price!]!
+  priceHistory(period: PriceHistoryPeriod!, productId: ID!): [PricePoint!]!
   searchProducts(limit: Int! = 20, query: String!): [Product!]!
-  storeDiscounts(limit: Int! = 20, page: Int! = 1, storeId: ID!): DiscountPage!
+  storeDiscounts(filter: StoreDiscountsFilter, limit: Int! = 20, page: Int! = 1, storeId: ID!): DiscountPage!
+  storeFacets(storeId: ID!): StoreFacets!
   stores: [Store!]!
 }
 
@@ -51,4 +94,42 @@ type Store {
   city: String!
   id: ID!
   name: String!
+}
+
+enum StoreDiscountSort {
+  DISCOUNT
+  NAME
+  PRICE_ASC
+  PRICE_DESC
+}
+
+input StoreDiscountsFilter {
+  brands: [String!]
+
+  """Promo ends within the next 3 days"""
+  endingSoon: Boolean
+  maxPrice: Float
+
+  """Minimum discount, percent"""
+  minDiscount: Int
+  minPrice: Float
+
+  """Words that must all occur in the product name"""
+  search: String
+  sort: StoreDiscountSort
+
+  """PRODUCT_TYPES values"""
+  types: [String!]
+}
+
+type StoreFacets {
+  brands: [FacetCount!]!
+  maxPrice: Decimal
+  minPrice: Decimal
+  types: [FacetCount!]!
+}
+
+type Subscription {
+  priceUpdated(productId: ID!): Price!
+  storeDiscountAdded(storeId: ID!): Price!
 }

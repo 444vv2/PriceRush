@@ -1,4 +1,5 @@
 import { extractBrand } from './brand-registry';
+import { fixHomoglyphs } from './title-compat';
 
 const WEIGHT_UNIT_TO_GRAMS: Record<string, number> = {
   кг: 1000,
@@ -36,7 +37,8 @@ export async function normalizeProduct(
   rawName: string,
   description?: string,
 ): Promise<NormalizedProduct> {
-  const fullText = description ? `${rawName} ${description}` : rawName;
+  const title = fixHomoglyphs(rawName);
+  const fullText = description ? `${title} ${description}` : title;
 
   const weight = extractWeight(fullText);
   const weightGrams = weight
@@ -45,7 +47,7 @@ export async function normalizeProduct(
 
   const brand = await extractBrand(fullText);
 
-  const cleanedTitle = rawName
+  const cleanedTitle = title
     .toLowerCase()
     .replace(/акція|новинка|знижка/gi, '')
     .trim();

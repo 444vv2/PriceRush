@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { getPriceComparison } from "./api";
+import type { Price } from "@/features/catalog/types";
+import { subscribeGraphQL } from "@/lib/subscription-client";
+
+const PRICE_UPDATED_SUBSCRIPTION = `
+  subscription PriceUpdated($productId: ID!) {
+    priceUpdated(productId: $productId) {
+      id
+      price
+      oldPrice
+      discountPercent
+      isPromo
+      cardRestricted
+      collectedAt
+      store {
+        id
+        name
+        chain
+        city
+        address
+      }
+      product {
+        id
+        name
+        brand
+        category
+        imageUrl
+        barcode
+      }
+    }
+  }
+`;
+
+interface UsePriceComparisonResult {
+  prices: Price[];
+  isLoading: boolean;
+  error: string | null;
+  lastUpdatedStoreId: string | null;
+}
+
+export function usePriceComparison(
+  productId: string,
+): UsePriceComparisonResult {
+  const [prices, setPrices] = useState<Price[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdatedStoreId, setLastUpdatedStoreId] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+
+    getPriceComparison(productId)
+      .then((data) => {
+        if (isMounted) setPrices(data);
+      })
+      .catch(() => {
+        if (isMounted) {
+          setError("Cannot load prices for this product.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    const unsubscribe = subscribeGraphQL<{ priceUpdated: Price }>(
+      PRICE_UPDATED_SUBSCRIPTION,
+      { productId },
+      (data) => {
+        if (!isMounted || !data.priceUpdated) return;
+
+        const updatedPrice = data.priceUpdated;
+        setLastUpdatedStoreId(updatedPrice.store.id);
+
+        setPrices((prev) => {
+          const index = prev.findIndex(
+            (p) => p.store.id === updatedPrice.store.id,
+          );
+          if (index >= 0) {
+            const next = [...prev];
+            next[index] = {
+              ...next[index],
+              ...updatedPrice,
+              product: next[index].product || updatedPrice.product,
+            };
+            return next.sort((a, b) => Number(a.price) - Number(b.price));
+          } else {
+            return [...prev, updatedPrice].sort(
+              (a, b) => Number(a.price) - Number(b.price),
+            );
+          }
+        });
+
+        setTimeout(() => {
+          if (isMounted) {
+            setLastUpdatedStoreId(null);
+          }
+        }, 3000);
+      },
+    );
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [productId]);
+
+  return { prices, isLoading, error, lastUpdatedStoreId };
+}

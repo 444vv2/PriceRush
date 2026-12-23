@@ -1,11 +1,7 @@
 import * as cheerio from 'cheerio';
 import { RawRukavychkaProduct } from './rukavychka.types';
-
-function parsePrice(text: string): number | null {
-  const cleaned = text.replace(/[^\d,.]/g, '').replace(',', '.');
-  const value = parseFloat(cleaned);
-  return isNaN(value) ? null : value;
-}
+import { lastPageNumber } from '../../crawling/pagination';
+import { parsePrice } from '../../crawling/price';
 
 export class RukavychkaParser {
   parse(html: string): RawRukavychkaProduct[] {
@@ -60,5 +56,10 @@ export class RukavychkaParser {
     });
 
     return products;
+  }
+
+  /** Highest page number in the pagination block; 1 when there is no pagination. */
+  parseLastPage(html: string): number {
+    return lastPageNumber(html);
   }
 }

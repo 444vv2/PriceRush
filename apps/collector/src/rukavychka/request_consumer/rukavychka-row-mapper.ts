@@ -14,6 +14,7 @@ export function toRawPriceMessage(
     barcode: isRealBarcode(item.externalId) ? item.externalId : undefined,
     category: undefined,
     imageUrl: undefined,
+    sourceUrl: item.url || undefined,
     scrapedAt: new Date().toISOString(),
   };
 }

@@ -82,3 +82,31 @@ describe('extractBrand', () => {
     expect(mockFrom).toHaveBeenCalledTimes(1); // друге звернення - з кешу
   });
 });
+
+describe('findKnownBrand', () => {
+  const { findKnownBrand } = jest.requireActual('./brand-registry');
+
+  it('matches whole words only', () => {
+    expect(findKnownBrand('Окунь морожений 1кг', ['Ок'])).toBeNull();
+    expect(findKnownBrand('Сир Ок Класичний', ['Ок'])).toBe('Ок');
+  });
+
+  it('prefers the longest brand', () => {
+    expect(
+      findKnownBrand('Віскі Johnnie Walker Black Label 0,7л', ['Johnnie', 'Johnnie Walker']),
+    ).toBe('Johnnie Walker');
+  });
+
+  it('takes the first brand when two match with the same number of words', () => {
+    expect(findKnownBrand('Конструктор LEGO Friends Будинок 42666', ['Friends', 'LEGO'])).toBe('LEGO');
+  });
+
+  it('treats all apostrophe variants as the same', () => {
+    expect(findKnownBrand("Віскі Dewar's White Label 40% 1л", ['Dewar`s'])).toBe('Dewar`s');
+  });
+
+  it('ignores trademark signs and case', () => {
+    expect(findKnownBrand('Шоколад чорний СВІТОЧ® Авторський 85г', ['Світоч'])).toBe('Світоч');
+  });
+});
+

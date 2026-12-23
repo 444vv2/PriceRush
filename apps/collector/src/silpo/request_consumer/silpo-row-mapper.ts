@@ -13,6 +13,7 @@ export function toRawPriceMessage(
     barcode: undefined,
     category: undefined,
     imageUrl: item.imageUrl ?? undefined,
+    sourceUrl: item.url || undefined,
     scrapedAt: new Date().toISOString(),
   };
 }

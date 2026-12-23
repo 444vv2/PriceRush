@@ -2,14 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
-import * as schema from '../../../../packages/shared-types/schema';
-import { products } from '../../../../packages/shared-types/schema';
+import * as schema from '@pricerush/shared-types';
+import { products } from '@pricerush/shared-types';
 
 export const productSelect = {
   id: products.id,
   name: products.canonicalName,
   brand: products.brand,
   category: products.category,
+  type: products.type,
   imageUrl: products.imageUrl,
   barcode: products.barcode,
 };

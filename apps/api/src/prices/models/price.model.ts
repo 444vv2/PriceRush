@@ -31,4 +31,11 @@ export class Price {
 
   @Field()
   collectedAt: Date;
+
+  // String, not Date: a calendar day must not shift with the server's time zone.
+  @Field(() => String, {
+    nullable: true,
+    description: 'Last day of the promo price (YYYY-MM-DD), when known',
+  })
+  validUntil?: string | null;
 }

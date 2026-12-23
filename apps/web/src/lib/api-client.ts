@@ -1,0 +1,84 @@
+import { useAuthStore } from "@/stores/auth-store";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function refreshAccessToken(): Promise<string | null> {
+  const res = await fetch(`${API_URL}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+  });
+
+  if (!res.ok) return null;
+
+  const data: { accessToken: string } = await res.json();
+  useAuthStore.getState().setAccessToken(data.accessToken);
+  return data.accessToken;
+}
+
+/**
+ * The refresh token is gone too: forget the session and go to the login page.
+ * Called only when a token was sent, so a wrong password on /login or an
+ * anonymous request does not trigger a redirect.
+ */
+export function endSession(): void {
+  useAuthStore.getState().clearAccessToken();
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.replace("/login");
+  }
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  isRetry = false,
+): Promise<T> {
+  const token = useAuthStore.getState().accessToken;
+
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: {
+      ...init.headers,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+
+  if (res.status === 401 && !isRetry) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) return request<T>(path, init, true);
+    if (token) endSession();
+    throw new ApiError(401, "Session expired");
+  }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.message ?? "Request failed");
+  }
+
+  return res.json();
+}
+
+export function apiGet<T>(path: string) {
+  return request<T>(path, { method: "GET" });
+}
+
+export function apiPost<T>(path: string, body: unknown) {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function apiPostFormData<T>(path: string, formData: FormData) {
+  return request<T>(path, { method: "POST", body: formData });
+}

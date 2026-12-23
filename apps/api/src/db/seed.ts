@@ -177,36 +177,45 @@ function discountPercentOf(
 }
 
 async function main() {
-  await db.delete(prices);
-  await db.delete(products);
-  await db.delete(stores);
+  // Only adds what is missing, never deletes: the database may already hold
+  // collected prices. One transaction, so a failed insert leaves nothing behind.
+  await db.transaction(async (tx) => {
+    console.log(`Сідинг ${lvivStores.length} мереж...`);
+    await tx.insert(stores).values(lvivStores).onConflictDoNothing({ target: stores.chain });
 
-  console.log(`Сідинг ${lvivStores.length} мереж...`);
-  const insertedStores = await db.insert(stores).values(lvivStores).returning();
-  const storeIdByChain = new Map(insertedStores.map((s) => [s.chain, s.id]));
+    const [existingProduct] = await tx.select({ id: products.id }).from(products).limit(1);
+    if (existingProduct) {
+      console.log('Товари вже є в базі - демо-товари й ціни пропущено.');
+      return;
+    }
 
-  console.log(`Сідинг ${Object.keys(lvivProducts).length} товарів...`);
-  const productKeys = Object.keys(lvivProducts) as ProductKey[];
-  const productRows = productKeys.map((key) => lvivProducts[key]);
-  const insertedProducts = await db
-    .insert(products)
-    .values(productRows)
-    .returning();
-  const productIdByKey = new Map(
-    productKeys.map((key, i) => [key, insertedProducts[i].id]),
-  );
+    const allStores = await tx.select().from(stores);
+    const storeIdByChain = new Map(allStores.map((s) => [s.chain, s.id]));
 
-  console.log(`Сідинг ${lvivPrices.length} цін...`);
-  const priceRows = lvivPrices.map((p) => ({
-    storeId: storeIdByChain.get(p.chain)!,
-    productId: productIdByKey.get(p.product)!,
-    price: p.price,
-    oldPrice: p.oldPrice,
-    discountPercent: discountPercentOf(p.price, p.oldPrice),
-    isPromo: p.isPromo ?? false,
-    cardRestricted: p.cardRestricted ?? false,
-  }));
-  await db.insert(prices).values(priceRows);
+    console.log(`Сідинг ${Object.keys(lvivProducts).length} товарів...`);
+    const productKeys = Object.keys(lvivProducts) as ProductKey[];
+    const insertedProducts = await tx
+      .insert(products)
+      .values(productKeys.map((key) => lvivProducts[key]))
+      .returning({ id: products.id, canonicalName: products.canonicalName });
+    // RETURNING order is not guaranteed to follow VALUES, so match by name.
+    const idByName = new Map(insertedProducts.map((p) => [p.canonicalName, p.id]));
+    const productIdByKey = new Map(
+      productKeys.map((key) => [key, idByName.get(lvivProducts[key].canonicalName)!]),
+    );
+
+    console.log(`Сідинг ${lvivPrices.length} цін...`);
+    const priceRows = lvivPrices.map((p) => ({
+      storeId: storeIdByChain.get(p.chain)!,
+      productId: productIdByKey.get(p.product)!,
+      price: p.price,
+      oldPrice: p.oldPrice,
+      discountPercent: discountPercentOf(p.price, p.oldPrice),
+      isPromo: p.isPromo ?? false,
+      cardRestricted: p.cardRestricted ?? false,
+    }));
+    await tx.insert(prices).values(priceRows);
+  });
 
   console.log('Готово.');
 }

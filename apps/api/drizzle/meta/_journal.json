@@ -43,6 +43,55 @@
       "when": 1788171653184,
       "tag": "0005_icy_steel_serpent",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1788510870034,
+      "tag": "0006_odd_rhodey",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1788514107193,
+      "tag": "0007_common_daredevil",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1788554383754,
+      "tag": "0008_pink_firebrand",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1788941945548,
+      "tag": "0009_supreme_captain_stacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797939083562,
+      "tag": "0010_flowery_metal_master",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797939553050,
+      "tag": "0011_wonderful_peter_quill",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797948995996,
+      "tag": "0012_safe_imperial_guard",
+      "breakpoints": true
     }
   ]
 }

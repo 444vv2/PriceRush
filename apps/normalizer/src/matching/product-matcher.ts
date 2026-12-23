@@ -1,12 +1,12 @@
-import { eq, sql, and } from 'drizzle-orm';
-import { products } from '@pricerush/shared-types';
+import { eq, sql, and, or, isNull } from 'drizzle-orm';
+import { products, productAliases } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './../db';
 import { findProductIdByAlias, ensureAlias } from './product-alias';
-import {
-  normalizeProduct,
-  NormalizedProduct,
-} from './normalize-product';
+import { normalizeProduct, NormalizedProduct } from './normalize-product';
+import { fixHomoglyphs, titlesCompatible } from './title-compat';
+import { registerBrandIfNew } from './brand-registry';
+import { classifyProduct } from '../classification/product-type';
 
 const SIMILARITY_THRESHOLD = 0.5;
 
@@ -32,30 +32,44 @@ async function findByNormalizedKey(
   return match?.id ?? null;
 }
 
+const FUZZY_CANDIDATES = 10;
+
+/**
+ * Most similar existing product that can be the same item. A candidate is
+ * skipped when it already has an alias from this chain (a chain lists each
+ * item once), has a different barcode or brand, a different or unknown
+ * weight, or a title that names a different variant.
+ */
 async function findByFuzzyName(
-  cleanedTitle: string,
-  weightGrams: number | null,
+  msg: RawPriceMessage,
+  normalized: NormalizedProduct,
 ): Promise<string | null> {
-  const weightCondition =
-    weightGrams !== null
-      ? eq(products.weightGrams, weightGrams.toString())
-      : undefined;
+  const { cleanedTitle, weightGrams, brand } = normalized;
+  const similarity = sql`similarity(lower(${products.canonicalName}), ${cleanedTitle})`;
 
-  const similarityCondition = sql`similarity(lower(${products.canonicalName}), ${cleanedTitle}) > ${SIMILARITY_THRESHOLD}`;
-
-  const [match] = await db
-    .select({ id: products.id })
+  const candidates = await db
+    .select({ id: products.id, canonicalName: products.canonicalName })
     .from(products)
     .where(
-      weightCondition
-        ? and(weightCondition, similarityCondition)
-        : similarityCondition,
+      and(
+        sql`${similarity} > ${SIMILARITY_THRESHOLD}`,
+        weightGrams !== null
+          ? eq(products.weightGrams, weightGrams.toString())
+          : isNull(products.weightGrams),
+        sql`not exists (select 1 from ${productAliases} where ${productAliases.productId} = ${products.id} and ${productAliases.storeChain} = ${msg.storeChain})`,
+        // An equal barcode would have matched earlier, so any barcode here differs.
+        msg.barcode ? isNull(products.barcode) : undefined,
+        brand
+          ? or(isNull(products.brand), sql`lower(${products.brand}) = lower(${brand})`)
+          : undefined,
+      ),
     )
-    .orderBy(
-      sql`similarity(lower(${products.canonicalName}), ${cleanedTitle}) desc`,
-    )
-    .limit(1);
+    .orderBy(sql`${similarity} desc`)
+    .limit(FUZZY_CANDIDATES);
 
+  const match = candidates.find((c) =>
+    titlesCompatible(cleanedTitle, c.canonicalName),
+  );
   return match?.id ?? null;
 }
 
@@ -72,7 +86,7 @@ export async function findMatchingProductId(
   const byKey = await findByNormalizedKey(normalized.normalizedKey);
   if (byKey) return byKey;
 
-  return findByFuzzyName(normalized.cleanedTitle, normalized.weightGrams);
+  return findByFuzzyName(msg, normalized);
 }
 
 export interface UpsertResult {
@@ -86,11 +100,18 @@ export async function upsertProduct(
   const normalized = await normalizeProduct(msg.rawName);
   const existingId = await findMatchingProductId(msg, normalized);
 
+  // A retailer-stated trademark goes into the registry, so the same brand is
+  // then recognised in other chains' titles.
+  if (msg.brand) await registerBrandIfNew(msg.brand);
+  const brand = msg.brand ?? normalized.brand;
+  const type = classifyProduct(msg.rawName, msg.category);
+
   if (existingId) {
     const metadata = {
       ...(msg.category ? { category: msg.category } : {}),
       ...(msg.imageUrl ? { imageUrl: msg.imageUrl } : {}),
-      ...(normalized.brand ? { brand: normalized.brand } : {}),
+      ...(brand ? { brand } : {}),
+      ...(type !== 'other' ? { type } : {}),
     };
 
     if (Object.keys(metadata).length > 0) {
@@ -107,11 +128,12 @@ export async function upsertProduct(
   const [created] = await db
     .insert(products)
     .values({
-      canonicalName: msg.rawName,
+      canonicalName: fixHomoglyphs(msg.rawName),
       barcode: msg.barcode ?? null,
       category: msg.category ?? null,
       imageUrl: msg.imageUrl ?? null,
-      brand: normalized.brand,
+      brand,
+      type,
       weightGrams: normalized.weightGrams?.toString() ?? null,
       normalizedKey: normalized.normalizedKey,
     })

@@ -1,49 +1,59 @@
-import { chromium, Browser, Page } from 'playwright';
+import { Injectable } from '@nestjs/common';
+import { PlaywrightCrawler } from 'crawlee';
+import { crawlerDefaults } from '../../crawling/crawler-defaults';
+import { lastPageNumber } from '../../crawling/pagination';
 import { SilpoParser } from './silpo.parser';
+import { RawSilpoProduct } from './silpo.types';
 
-const BASE_URL = 'https://silpo.ua/offers';
-const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36';
+const OFFERS_URL = 'https://silpo.ua/offers';
 const CARD_SELECTOR = 'article.product-card';
-const MAX_PAGES = 100;
+const MAX_PAGES = 600;
+const BLOCKED_RESOURCES = new Set(['image', 'font', 'media']);
 
+const pageUrl = (page: number) =>
+  page > 1 ? `${OFFERS_URL}?page=${page}` : OFFERS_URL;
+
+/**
+ * Silpo answers plain HTTP with 403 (Cloudflare), so pages are rendered in a
+ * browser. Cards are server-rendered, so DOMContentLoaded is enough.
+ */
+@Injectable()
 export class SilpoFetcher {
-  private parser = new SilpoParser();
+  constructor(private readonly parser: SilpoParser) {}
 
-  async fetchAllPagesHtml(): Promise<string[]> {
-    const browser: Browser = await chromium.launch({ headless: true });
-    const pagesHtml: string[] = [];
+  async fetchAll(): Promise<RawSilpoProduct[]> {
+    const byId = new Map<string, RawSilpoProduct>();
 
-    try {
-      const context = await browser.newContext({ userAgent: USER_AGENT });
-      const page: Page = await context.newPage();
-
-      let pageNum = 1;
-      let prevFirstId: string | null = null;
-
-      while (pageNum <= MAX_PAGES) {
-        const url = `${BASE_URL}${pageNum > 1 ? `?page=${pageNum}` : ''}`;
-        await page.goto(url, {
-          waitUntil: 'domcontentloaded',
-          timeout: 30_000,
-        });
-
-        const count = await page.locator(CARD_SELECTOR).count();
-        if (count === 0) break;
-
+    const crawler = new PlaywrightCrawler({
+      ...crawlerDefaults(),
+      preNavigationHooks: [
+        async ({ page, gotoOptions }) => {
+          gotoOptions.waitUntil = 'domcontentloaded';
+          await page.route('**/*', (route) =>
+            BLOCKED_RESOURCES.has(route.request().resourceType())
+              ? route.abort()
+              : route.continue(),
+          );
+        },
+      ],
+      requestHandler: async ({ request, page, addRequests }) => {
+        await page.waitForSelector(CARD_SELECTOR, { timeout: 20_000 });
         const html = await page.content();
-        const firstId = this.parser.parse(html)[0]?.externalId ?? null;
 
-        if (firstId && firstId === prevFirstId) break;
+        for (const product of this.parser.parse(html)) {
+          byId.set(product.externalId, product);
+        }
 
-        pagesHtml.push(html);
-        prevFirstId = firstId;
-        pageNum++;
-      }
+        if (request.userData.first) {
+          const last = Math.min(lastPageNumber(html), MAX_PAGES);
+          await addRequests(
+            Array.from({ length: last - 1 }, (_, i) => pageUrl(i + 2)),
+          );
+        }
+      },
+    });
 
-      return pagesHtml;
-    } finally {
-      await browser.close();
-    }
+    await crawler.run([{ url: pageUrl(1), userData: { first: true } }]);
+    return [...byId.values()];
   }
 }
