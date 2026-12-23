@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 import { RawAtbProduct } from './atb.types';
 import { lastPageNumber } from '../../crawling/pagination';
 import { parsePrice } from '../../crawling/price';
+import { absoluteUrl } from '../../crawling/url';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -38,9 +39,7 @@ export class AtbParser {
       );
       const title = titleEl.text().trim();
       const relativeUrl = titleEl.attr('href') ?? '';
-      const url = relativeUrl.startsWith('http')
-        ? relativeUrl
-        : `https://www.atbmarket.com${relativeUrl}`;
+      const url = absoluteUrl(relativeUrl, 'https://www.atbmarket.com');
       const externalId =
         relativeUrl.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '';
 
