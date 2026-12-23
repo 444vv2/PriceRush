@@ -1,0 +1,187 @@
+const mockSelect = jest.fn();
+const mockUpdate = jest.fn();
+const mockInsert = jest.fn();
+
+jest.mock('../db', () => ({
+  db: {
+    select: (...args: unknown[]) => mockSelect(...args),
+    update: (...args: unknown[]) => mockUpdate(...args),
+    insert: (...args: unknown[]) => mockInsert(...args),
+  },
+}));
+
+jest.mock('./product-alias', () => ({
+  findProductIdByAlias: jest.fn(),
+  ensureAlias: jest.fn(),
+}));
+
+jest.mock('./normalize-product', () => ({
+  normalizeProduct: jest.fn(),
+}));
+
+import { findMatchingProductId, upsertProduct } from './product-matcher';
+import { findProductIdByAlias, ensureAlias } from './product-alias';
+import { normalizeProduct } from './normalize-product';
+import type { RawPriceMessage } from '@pricerush/shared-types';
+import type { NormalizedProduct } from './normalize-product';
+
+const mockedFindByAlias = findProductIdByAlias as jest.MockedFunction<
+  typeof findProductIdByAlias
+>;
+const mockedEnsureAlias = ensureAlias as jest.MockedFunction<
+  typeof ensureAlias
+>;
+const mockedNormalize = normalizeProduct as jest.MockedFunction<
+  typeof normalizeProduct
+>;
+
+function makeChain(resolvedRows: unknown[]) {
+  const chain: any = {
+    from: jest.fn(() => chain),
+    where: jest.fn(() => chain),
+    orderBy: jest.fn(() => chain),
+    limit: jest.fn(() => chain),
+    then: (resolve: (rows: unknown[]) => void) => resolve(resolvedRows),
+  };
+  return chain;
+}
+
+const baseMsg: RawPriceMessage = {
+  storeChain: 'ATB',
+  rawName: 'Соус Торчин 350г',
+  price: '34.90',
+  scrapedAt: new Date().toISOString(),
+};
+
+const baseNormalized: NormalizedProduct = {
+  weightGrams: 350,
+  brand: 'Торчин',
+  cleanedTitle: 'соус торчин 350г',
+  normalizedKey: 'торчин_соус_торчин_350г_350',
+};
+
+describe('findMatchingProductId (cascade order)', () => {
+  beforeEach(() => {
+    mockSelect.mockReset();
+    mockedFindByAlias.mockReset();
+  });
+
+  it('returns alias match immediately without querying anything else', async () => {
+    mockedFindByAlias.mockResolvedValue('alias-id');
+
+    const result = await findMatchingProductId(baseMsg, baseNormalized);
+
+    expect(result).toBe('alias-id');
+    expect(mockSelect).not.toHaveBeenCalled();
+  });
+
+  it('falls through to barcode when no alias, and returns it without checking normalizedKey/fuzzy', async () => {
+    mockedFindByAlias.mockResolvedValue(null);
+    const barcodeChain = makeChain([{ id: 'barcode-id' }]);
+    mockSelect.mockReturnValueOnce(barcodeChain);
+
+    const result = await findMatchingProductId(
+      { ...baseMsg, barcode: '5449000000996' },
+      baseNormalized,
+    );
+
+    expect(result).toBe('barcode-id');
+    expect(mockSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls through to normalizedKey when no alias/barcode', async () => {
+    mockedFindByAlias.mockResolvedValue(null);
+    const keyChain = makeChain([{ id: 'key-id' }]);
+    mockSelect.mockReturnValueOnce(keyChain);
+
+    const result = await findMatchingProductId(baseMsg, baseNormalized);
+
+    expect(result).toBe('key-id');
+  });
+
+  it('falls through to fuzzy match as the last resort', async () => {
+    mockedFindByAlias.mockResolvedValue(null);
+    const keyChain = makeChain([]); // normalizedKey не знайдено
+    const fuzzyChain = makeChain([{ id: 'fuzzy-id' }]);
+    mockSelect.mockReturnValueOnce(keyChain).mockReturnValueOnce(fuzzyChain);
+
+    const result = await findMatchingProductId(baseMsg, baseNormalized);
+
+    expect(result).toBe('fuzzy-id');
+  });
+
+  it('returns null when nothing matches at any cascade level', async () => {
+    mockedFindByAlias.mockResolvedValue(null);
+    const emptyChain = makeChain([]);
+    mockSelect.mockReturnValue(emptyChain);
+
+    const result = await findMatchingProductId(baseMsg, baseNormalized);
+
+    expect(result).toBeNull();
+  });
+});
+
+describe('upsertProduct', () => {
+  beforeEach(() => {
+    mockSelect.mockReset();
+    mockUpdate.mockReset();
+    mockInsert.mockReset();
+    mockedFindByAlias.mockReset();
+    mockedEnsureAlias.mockReset();
+    mockedNormalize.mockReset().mockResolvedValue(baseNormalized);
+  });
+
+  it('updates metadata and ensures alias when a match already exists', async () => {
+    mockedFindByAlias.mockResolvedValue('existing-id');
+    const setMock = jest
+      .fn()
+      .mockReturnValue({ where: jest.fn().mockResolvedValue(undefined) });
+    mockUpdate.mockReturnValue({ set: setMock });
+
+    const result = await upsertProduct({ ...baseMsg, category: 'Соуси' });
+
+    expect(result).toEqual({ productId: 'existing-id', wasCreated: false });
+    expect(setMock).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'Соуси', brand: 'Торчин' }),
+    );
+    expect(mockedEnsureAlias).toHaveBeenCalledWith(
+      'existing-id',
+      baseMsg.rawName,
+      baseMsg.storeChain,
+    );
+  });
+
+  it('creates a new product when nothing matches', async () => {
+    mockedFindByAlias.mockResolvedValue(null);
+    const emptyChain = makeChain([]);
+    mockSelect.mockReturnValue(emptyChain);
+
+    const returningMock = jest.fn().mockResolvedValue([{ id: 'new-id' }]);
+    mockInsert.mockReturnValue({
+      values: jest.fn().mockReturnValue({ returning: returningMock }),
+    });
+
+    const result = await upsertProduct(baseMsg);
+
+    expect(result).toEqual({ productId: 'new-id', wasCreated: true });
+    expect(mockedEnsureAlias).toHaveBeenCalledWith(
+      'new-id',
+      baseMsg.rawName,
+      baseMsg.storeChain,
+    );
+  });
+
+  it('does not call update when no metadata fields are present', async () => {
+    mockedFindByAlias.mockResolvedValue('existing-id');
+    mockedNormalize.mockResolvedValue({ ...baseNormalized, brand: null });
+
+    await upsertProduct({
+      storeChain: 'ATB',
+      rawName: 'X',
+      price: '1.00',
+      scrapedAt: new Date().toISOString(),
+    });
+
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});

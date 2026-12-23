@@ -2,19 +2,19 @@ import { eq } from 'drizzle-orm';
 import { prices, stores } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './db';
-import { upsertProduct } from './product-matcher';
-import { detectPriceDiff } from './price-diff-detector';
+import { upsertProduct } from './matching/product-matcher';
+import { detectPriceDiff } from './pricing/price-diff-detector';
 import { publishPriceEvent } from './kafka/producer';
 
 async function resolveStoreId(msg: RawPriceMessage): Promise<string> {
   const [store] = await db
     .select({ id: stores.id })
     .from(stores)
-    .where(eq(stores.externalStoreId, msg.storeExternalId));
+    .where(eq(stores.chain, msg.storeChain));
 
   if (!store) {
     throw new Error(
-      `Store with externalStoreId=${msg.storeExternalId} not found — run db:seed`,
+      `Store with chain=${msg.storeChain} not found — run db:seed`,
     );
   }
 

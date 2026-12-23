@@ -1,19 +1,14 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, and } from 'drizzle-orm';
 import { products } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
-import { db } from './db';
+import { db } from './../db';
 import { findProductIdByAlias, ensureAlias } from './product-alias';
+import {
+  normalizeProduct,
+  NormalizedProduct,
+} from './normalize-product';
 
 const SIMILARITY_THRESHOLD = 0.5;
-
-function normalizeName(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFKC')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 async function findByBarcode(
   barcode: string | undefined,
@@ -27,17 +22,37 @@ async function findByBarcode(
   return match?.id ?? null;
 }
 
-async function findByFuzzyName(rawName: string): Promise<string | null> {
-  const normalized = normalizeName(rawName);
+async function findByNormalizedKey(
+  normalizedKey: string,
+): Promise<string | null> {
+  const [match] = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.normalizedKey, normalizedKey));
+  return match?.id ?? null;
+}
+
+async function findByFuzzyName(
+  cleanedTitle: string,
+  weightGrams: number | null,
+): Promise<string | null> {
+  const weightCondition =
+    weightGrams !== null
+      ? eq(products.weightGrams, weightGrams.toString())
+      : undefined;
+
+  const similarityCondition = sql`similarity(lower(${products.canonicalName}), ${cleanedTitle}) > ${SIMILARITY_THRESHOLD}`;
 
   const [match] = await db
     .select({ id: products.id })
     .from(products)
     .where(
-      sql`similarity(lower(${products.canonicalName}), ${normalized}) > ${SIMILARITY_THRESHOLD}`,
+      weightCondition
+        ? and(weightCondition, similarityCondition)
+        : similarityCondition,
     )
     .orderBy(
-      sql`similarity(lower(${products.canonicalName}), ${normalized}) desc`,
+      sql`similarity(lower(${products.canonicalName}), ${cleanedTitle}) desc`,
     )
     .limit(1);
 
@@ -46,6 +61,7 @@ async function findByFuzzyName(rawName: string): Promise<string | null> {
 
 export async function findMatchingProductId(
   msg: RawPriceMessage,
+  normalized: NormalizedProduct,
 ): Promise<string | null> {
   const byAlias = await findProductIdByAlias(msg.rawName, msg.storeChain);
   if (byAlias) return byAlias;
@@ -53,7 +69,10 @@ export async function findMatchingProductId(
   const byBarcode = await findByBarcode(msg.barcode);
   if (byBarcode) return byBarcode;
 
-  return findByFuzzyName(msg.rawName);
+  const byKey = await findByNormalizedKey(normalized.normalizedKey);
+  if (byKey) return byKey;
+
+  return findByFuzzyName(normalized.cleanedTitle, normalized.weightGrams);
 }
 
 export interface UpsertResult {
@@ -64,12 +83,14 @@ export interface UpsertResult {
 export async function upsertProduct(
   msg: RawPriceMessage,
 ): Promise<UpsertResult> {
-  const existingId = await findMatchingProductId(msg);
+  const normalized = await normalizeProduct(msg.rawName);
+  const existingId = await findMatchingProductId(msg, normalized);
 
   if (existingId) {
     const metadata = {
       ...(msg.category ? { category: msg.category } : {}),
       ...(msg.imageUrl ? { imageUrl: msg.imageUrl } : {}),
+      ...(normalized.brand ? { brand: normalized.brand } : {}),
     };
 
     if (Object.keys(metadata).length > 0) {
@@ -80,7 +101,6 @@ export async function upsertProduct(
     }
 
     await ensureAlias(existingId, msg.rawName, msg.storeChain);
-
     return { productId: existingId, wasCreated: false };
   }
 
@@ -91,10 +111,12 @@ export async function upsertProduct(
       barcode: msg.barcode ?? null,
       category: msg.category ?? null,
       imageUrl: msg.imageUrl ?? null,
+      brand: normalized.brand,
+      weightGrams: normalized.weightGrams?.toString() ?? null,
+      normalizedKey: normalized.normalizedKey,
     })
     .returning({ id: products.id });
 
   await ensureAlias(created.id, msg.rawName, msg.storeChain);
-
   return { productId: created.id, wasCreated: true };
 }

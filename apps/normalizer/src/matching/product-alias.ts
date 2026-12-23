@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { productAliases } from '@pricerush/shared-types';
-import { db } from './db';
+import { db } from './../db';
 
 export async function findProductIdByAlias(
   rawName: string,

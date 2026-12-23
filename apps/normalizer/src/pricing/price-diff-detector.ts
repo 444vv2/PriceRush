@@ -1,7 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { prices } from '@pricerush/shared-types';
 import type { PriceChangeType } from '@pricerush/shared-types';
-import { db } from './db';
+import { db } from './../db';
 
 export interface PriceDiffResult {
   changeType: PriceChangeType;

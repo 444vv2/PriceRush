@@ -24,7 +24,10 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
     await this.producer.send({
       topic: KAFKA_TOPICS.COLLECT_REQUESTS,
       messages: [
-        { key: message.storeExternalId, value: JSON.stringify(message) },
+        {
+          key: `${message.retailerId}:${message.storeChain}`,
+          value: JSON.stringify(message),
+        },
       ],
     });
   }

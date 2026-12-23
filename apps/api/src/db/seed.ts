@@ -7,75 +7,60 @@ import { stores, products, prices } from '@pricerush/shared-types';
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool, { schema });
 
+// Один запис на мережу - ціни всередині мережі однакові по всіх філіях,
+// тож "store" тут по суті репрезентує МЕРЕЖУ, а не конкретну адресу.
 const lvivStores: (typeof stores.$inferInsert)[] = [
   {
-    name: 'Сільпо на Личаківській',
+    name: 'Сільпо',
     chain: 'SILPO',
     city: 'Львів',
-    address: 'вул. Личаківська, 27',
-    externalStoreId: 'silpo-lychakivska-27',
-    retailerId: 'silpo', // ще не реалізований адаптер
-  },
-  {
-    name: 'Сільпо на Зеленій',
-    chain: 'SILPO',
-    city: 'Львів',
-    address: 'вул. Зелена, 88',
-    externalStoreId: 'silpo-zelena-88',
+    address: null,
     retailerId: 'silpo',
   },
   {
-    name: 'АТБ на Городоцькій',
+    name: 'АТБ',
     chain: 'ATB',
     city: 'Львів',
-    address: 'вул. Городоцька, 172',
-    externalStoreId: 'atb-gorodotska-172',
-    retailerId: 'atb', // ще не реалізований адаптер
-  },
-  {
-    name: 'АТБ на Стрийській',
-    chain: 'ATB',
-    city: 'Львів',
-    address: 'вул. Стрийська, 45',
-    externalStoreId: 'atb-stryiska-45',
+    address: null,
     retailerId: 'atb',
   },
   {
-    name: 'Ашан Львів DRIVE',
+    name: 'Ашан',
     chain: 'AUCHAN',
     city: 'Львів',
-    address: 'вул. Стрийська, 30 (Сокільники)',
-    externalStoreId: '48246409',
-    retailerId: 'zakaz', // реально працює через ZakazAdapter
+    address: null,
+    retailerId: 'zakaz',
   },
   {
-    name: 'Metro Львів DRIVE',
+    name: 'Metro',
     chain: 'METRO',
     city: 'Львів',
-    address: 'вул. Дж. Вашингтона, 8',
-    externalStoreId: '48215637',
+    address: null,
     retailerId: 'zakaz',
   },
   {
-    name: 'Novus Львів',
+    name: 'Novus',
     chain: 'NOVUS',
     city: 'Львів',
-    address: 'вул. Зелена, 147',
-    externalStoreId: '482010201',
+    address: null,
     retailerId: 'zakaz',
   },
   {
-    name: 'Рукавичка на Кульпарківській',
+    name: 'Рукавичка',
     chain: 'RUKAVYCHKA',
     city: 'Львів',
-    address: 'вул. Кульпарківська, 95',
-    externalStoreId: 'rukavychka-kulparkivska-95',
+    address: null,
     retailerId: 'rukavychka',
+  },
+  {
+    name: 'Близенько',
+    chain: 'BLYZENKO',
+    city: 'Львів',
+    address: null,
+    retailerId: 'blyzenko',
   },
 ];
 
-// Ключ — умовний "код" товару лише для зв'язку з масивом цін нижче,
-// в самій таблиці products такого поля нема.
 const lvivProducts = {
   cola: {
     canonicalName: 'Кока-Кола 0.5л',
@@ -112,7 +97,7 @@ const lvivProducts = {
 type ProductKey = keyof typeof lvivProducts;
 
 interface PriceSeed {
-  storeExternalId: string;
+  chain: string;
   product: ProductKey;
   price: string;
   oldPrice?: string;
@@ -122,89 +107,64 @@ interface PriceSeed {
 
 const lvivPrices: PriceSeed[] = [
   {
-    storeExternalId: 'silpo-lychakivska-27',
+    chain: 'SILPO',
     product: 'cola',
     price: '32.50',
     oldPrice: '38.90',
     isPromo: true,
   },
-  { storeExternalId: 'silpo-lychakivska-27', product: 'bread', price: '24.90' },
+  { chain: 'SILPO', product: 'bread', price: '24.90' },
   {
-    storeExternalId: 'silpo-lychakivska-27',
+    chain: 'SILPO',
     product: 'milk',
     price: '42.00',
     oldPrice: '46.50',
     isPromo: true,
     cardRestricted: true,
   },
-  { storeExternalId: 'silpo-lychakivska-27', product: 'eggs', price: '68.90' },
-  {
-    storeExternalId: 'silpo-lychakivska-27',
-    product: 'cheese',
-    price: '289.90',
-  },
-
-  { storeExternalId: 'silpo-zelena-88', product: 'cola', price: '34.90' },
-  { storeExternalId: 'silpo-zelena-88', product: 'bread', price: '25.50' },
-  { storeExternalId: 'silpo-zelena-88', product: 'milk', price: '43.20' },
-  { storeExternalId: 'silpo-zelena-88', product: 'eggs', price: '69.90' },
+  { chain: 'SILPO', product: 'eggs', price: '68.90' },
+  { chain: 'SILPO', product: 'cheese', price: '289.90' },
 
   {
-    storeExternalId: 'atb-gorodotska-172',
+    chain: 'ATB',
     product: 'cola',
     price: '29.90',
     oldPrice: '34.90',
     isPromo: true,
   },
-  { storeExternalId: 'atb-gorodotska-172', product: 'bread', price: '21.90' },
-  { storeExternalId: 'atb-gorodotska-172', product: 'milk', price: '39.90' },
-  { storeExternalId: 'atb-gorodotska-172', product: 'eggs', price: '62.90' },
+  { chain: 'ATB', product: 'bread', price: '21.90' },
+  { chain: 'ATB', product: 'milk', price: '39.90' },
+  { chain: 'ATB', product: 'eggs', price: '62.90' },
   {
-    storeExternalId: 'atb-gorodotska-172',
+    chain: 'ATB',
     product: 'cheese',
     price: '279.90',
     oldPrice: '319.90',
     isPromo: true,
   },
 
-  { storeExternalId: 'atb-stryiska-45', product: 'cola', price: '30.50' },
-  { storeExternalId: 'atb-stryiska-45', product: 'bread', price: '22.50' },
-  { storeExternalId: 'atb-stryiska-45', product: 'milk', price: '40.50' },
-
   {
-    storeExternalId: '48246409',
+    chain: 'AUCHAN',
     product: 'cola',
     price: '28.90',
     oldPrice: '33.90',
     isPromo: true,
     cardRestricted: true,
   },
-  { storeExternalId: '48246409', product: 'milk', price: '38.90' },
-  { storeExternalId: '48246409', product: 'eggs', price: '59.90' },
+  { chain: 'AUCHAN', product: 'milk', price: '38.90' },
+  { chain: 'AUCHAN', product: 'eggs', price: '59.90' },
 
-  { storeExternalId: '48215637', product: 'bread', price: '23.90' },
-  { storeExternalId: '48215637', product: 'eggs', price: '64.90' },
-  { storeExternalId: '48215637', product: 'cheese', price: '269.90' },
+  { chain: 'METRO', product: 'bread', price: '23.90' },
+  { chain: 'METRO', product: 'eggs', price: '64.90' },
+  { chain: 'METRO', product: 'cheese', price: '269.90' },
 
-  { storeExternalId: '482010201', product: 'cola', price: '33.90' },
-  { storeExternalId: '482010201', product: 'milk', price: '41.90' },
-  { storeExternalId: '482010201', product: 'cheese', price: '294.90' },
+  { chain: 'NOVUS', product: 'cola', price: '33.90' },
+  { chain: 'NOVUS', product: 'milk', price: '41.90' },
+  { chain: 'NOVUS', product: 'cheese', price: '294.90' },
 
-  {
-    storeExternalId: 'rukavychka-kulparkivska-95',
-    product: 'cola',
-    price: '31.90',
-  },
-  {
-    storeExternalId: 'rukavychka-kulparkivska-95',
-    product: 'bread',
-    price: '23.50',
-  },
-  {
-    storeExternalId: 'rukavychka-kulparkivska-95',
-    product: 'eggs',
-    price: '66.90',
-  },
+  { chain: 'RUKAVYCHKA', product: 'cola', price: '31.90' },
+  { chain: 'RUKAVYCHKA', product: 'bread', price: '23.50' },
+  { chain: 'RUKAVYCHKA', product: 'eggs', price: '66.90' },
 ];
 
 function discountPercentOf(
@@ -221,11 +181,9 @@ async function main() {
   await db.delete(products);
   await db.delete(stores);
 
-  console.log(`Сідинг ${lvivStores.length} магазинів...`);
+  console.log(`Сідинг ${lvivStores.length} мереж...`);
   const insertedStores = await db.insert(stores).values(lvivStores).returning();
-  const storeIdByExternal = new Map(
-    insertedStores.map((s) => [s.externalStoreId, s.id]),
-  );
+  const storeIdByChain = new Map(insertedStores.map((s) => [s.chain, s.id]));
 
   console.log(`Сідинг ${Object.keys(lvivProducts).length} товарів...`);
   const productKeys = Object.keys(lvivProducts) as ProductKey[];
@@ -240,7 +198,7 @@ async function main() {
 
   console.log(`Сідинг ${lvivPrices.length} цін...`);
   const priceRows = lvivPrices.map((p) => ({
-    storeId: storeIdByExternal.get(p.storeExternalId)!,
+    storeId: storeIdByChain.get(p.chain)!,
     productId: productIdByKey.get(p.product)!,
     price: p.price,
     oldPrice: p.oldPrice,

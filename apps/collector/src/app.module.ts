@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
+import { CollectorsModule } from './collectors/collectors.module';
 
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
+  imports: [CollectorsModule],
 })
 export class AppModule {}

@@ -1,12 +1,10 @@
 export interface CollectRequestMessage {
   retailerId: string;
   storeChain: string;
-  storeExternalId: string;
 }
 
 export interface RawPriceMessage {
   storeChain: string;
-  storeExternalId: string;
   rawName: string;
   price: string;
   oldPrice?: string;
