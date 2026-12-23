@@ -26,6 +26,7 @@ const INVALID_LOGIN = 'Invalid email or password.';
 // or OAuth-only email takes as long as one for a password account.
 const DUMMY_HASH = bcrypt.hashSync('pricerush-no-such-password', SALT_ROUNDS);
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_EMAIL_LENGTH = 254; // longest address SMTP can deliver to
 
 
 /** Emails are compared and stored lower-case: "Ann@x.com" and "ann@x.com" are one user. */
@@ -34,8 +35,11 @@ export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 const emailEquals = (email: string) => sql`lower(${users.email}) = ${normalizeEmail(email)}`;
 
 function assertValidCredentials(email: string, password: string) {
+  // The length goes first: the pattern backtracks quadratically on long input.
   const isValidEmail =
-    typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    typeof email === 'string' &&
+    email.length <= MAX_EMAIL_LENGTH &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   if (!isValidEmail) {
     throw new BadRequestException('Invalid email');
   }

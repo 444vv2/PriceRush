@@ -7,6 +7,7 @@ describe('AuthService', () => {
   describe('registerWithPassword', () => {
     it.each([
       ['a malformed email', 'not-an-email', 'long-enough'],
+      ['an overlong email', `${'a'.repeat(250)}@x.com`, 'long-enough'],
       ['a missing email', undefined, 'long-enough'],
       ['a short password', 'ann@x.com', 'short'],
       ['a missing password', 'ann@x.com', undefined],
