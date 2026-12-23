@@ -2,8 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
-import * as schema from '../db/schema';
-import { products } from '../db/schema';
+import * as schema from '../../../../packages/shared-types/schema';
+import { products } from '../../../../packages/shared-types/schema';
 
 export const productSelect = {
   id: products.id,

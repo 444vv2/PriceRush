@@ -1,0 +1,1 @@
+ALTER TABLE "stores" ADD CONSTRAINT "stores_external_store_id_unique" UNIQUE("external_store_id");

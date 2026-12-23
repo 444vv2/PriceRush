@@ -8,6 +8,20 @@
       "when": 1787567862450,
       "tag": "0000_sad_runaways",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1787823156541,
+      "tag": "0001_soft_roland_deschain",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787866270765,
+      "tag": "0002_faithful_swarm",
+      "breakpoints": true
     }
   ]
 }

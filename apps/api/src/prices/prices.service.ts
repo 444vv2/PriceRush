@@ -2,8 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { desc, eq, sql, and } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
-import * as schema from '../db/schema';
-import { prices, stores, products } from '../db/schema';
+import * as schema from '../../../../packages/shared-types/schema';
+import {
+  prices,
+  stores,
+  products,
+} from '../../../../packages/shared-types/schema';
 import { productSelect } from '../products/products.service';
 
 @Injectable()

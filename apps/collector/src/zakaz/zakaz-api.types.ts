@@ -1,0 +1,21 @@
+export interface ZakazDiscount {
+  status: boolean;
+  value: number;
+  old_price: number | null;
+  due_date: string;
+  display_value: boolean;
+}
+
+export interface ZakazProduct {
+  ean: string;
+  title: string;
+  price: number;
+  discount: ZakazDiscount;
+  category_id: string | null;
+  img: { s350x350?: string } | null;
+}
+
+export interface ZakazPromotionsResponse {
+  count: number;
+  results: ZakazProduct[];
+}
