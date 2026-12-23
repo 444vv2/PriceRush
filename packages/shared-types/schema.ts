@@ -137,6 +137,9 @@ export const prices = pgTable(
     price: numeric("price").notNull(),
     oldPrice: numeric("old_price"),
     discountPercent: numeric("discount_percent"),
+    /** Price of one piece when at least bulkMinQuantity are bought; `price` is for one. */
+    bulkPrice: numeric("bulk_price"),
+    bulkMinQuantity: integer("bulk_min_quantity"),
     isPromo: boolean("is_promo").notNull().default(false),
     cardRestricted: boolean("card_restricted").notNull().default(false),
     collectedAt: timestamp("collected_at").defaultNow().notNull(),

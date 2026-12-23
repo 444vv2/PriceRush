@@ -9,6 +9,8 @@ export interface PriceUpdatePubSubPayload {
   price: string;
   oldPrice?: string | null;
   discountPercent?: string | null;
+  bulkPrice?: string | null;
+  bulkMinQuantity?: number | null;
   isPromo: boolean;
   cardRestricted: boolean;
   collectedAt: string;
