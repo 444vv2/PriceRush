@@ -7,6 +7,7 @@ import { Divider } from "@/components/ui/Divider";
 const ERRORS: Record<string, string> = {
   account_exists:
     "An account with this email already exists. Sign in the way you signed up.",
+  sign_in_expired: "The sign-in took too long or was started elsewhere. Please try again.",
 };
 
 export default async function LoginPage({

@@ -8,7 +8,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
 import * as schema from '@pricerush/shared-types';
@@ -26,6 +26,8 @@ const INVALID_LOGIN = 'Invalid email or password.';
 // or OAuth-only email takes as long as one for a password account.
 const DUMMY_HASH = bcrypt.hashSync('pricerush-no-such-password', SALT_ROUNDS);
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72; // bcrypt ignores everything after this
+const MAX_EMAIL_LENGTH = 254; // longest address SMTP can deliver to
 
 
 /** Emails are compared and stored lower-case: "Ann@x.com" and "ann@x.com" are one user. */
@@ -34,13 +36,22 @@ export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 const emailEquals = (email: string) => sql`lower(${users.email}) = ${normalizeEmail(email)}`;
 
 function assertValidCredentials(email: string, password: string) {
-  const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  // The length goes first: the pattern backtracks quadratically on long input.
+  const isValidEmail =
+    typeof email === 'string' &&
+    email.length <= MAX_EMAIL_LENGTH &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   if (!isValidEmail) {
-    throw new ConflictException('Invalid email');
+    throw new BadRequestException('Invalid email');
   }
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new ConflictException(
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    throw new BadRequestException(
       `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+    );
+  }
+  if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
+    throw new BadRequestException(
+      `Password must be at most ${MAX_PASSWORD_BYTES} bytes`,
     );
   }
 }
@@ -83,22 +94,26 @@ export class AuthService {
       throw new ConflictException(OAUTH_EMAIL_TAKEN);
     }
 
-    const [user] = await this.db
-      .insert(users)
-      .values({
-        email: normalizeEmail(profile.email),
-        displayName: profile.displayName,
-        avatarUrl: profile.avatarUrl,
-      })
-      .returning();
+    // Both rows or neither: a user without the link could never sign in again,
+    // because the email check above would refuse them.
+    return this.db.transaction(async (tx) => {
+      const [user] = await tx
+        .insert(users)
+        .values({
+          email: normalizeEmail(profile.email),
+          displayName: profile.displayName,
+          avatarUrl: profile.avatarUrl,
+        })
+        .returning();
 
-    await this.db.insert(oauthAccounts).values({
-      userId: user.id,
-      provider: profile.provider,
-      providerAccountId: profile.providerAccountId,
+      await tx.insert(oauthAccounts).values({
+        userId: user.id,
+        provider: profile.provider,
+        providerAccountId: profile.providerAccountId,
+      });
+
+      return user;
     });
-
-    return user;
   }
 
   async registerWithPassword(
@@ -129,32 +144,41 @@ export class AuthService {
   }
 
   async validatePasswordLogin(email: string, password: string) {
-    const [user] = await this.db
+    // Several rows only for accounts made before emails were lower-cased
+    // ("Ann@x.com" and "ann@x.com"); the password tells which one is meant.
+    const candidates = await this.db
       .select()
       .from(users)
       .where(emailEquals(email));
 
-    // One message and one bcrypt comparison for every failure, so the response
-    // does not reveal whether the email exists or which provider it uses.
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      user?.passwordHash ?? DUMMY_HASH,
-    );
-    if (!user?.passwordHash || !isPasswordValid) {
-      throw new UnauthorizedException(INVALID_LOGIN);
+    for (const user of candidates) {
+      if (user.passwordHash && (await bcrypt.compare(password, user.passwordHash))) {
+        return user;
+      }
     }
 
-    return user;
+    // One message and at least one bcrypt comparison for every failure, so the
+    // response does not reveal whether the email exists or which provider it uses.
+    if (!candidates.some((user) => user.passwordHash)) {
+      await bcrypt.compare(password, DUMMY_HASH);
+    }
+    throw new UnauthorizedException(INVALID_LOGIN);
   }
 
   /** Sets the avatar and returns the previous one, so its file can be removed. */
   async updateAvatar(userId: string, avatarUrl: string): Promise<string | null> {
-    const [current] = await this.db
-      .select({ avatarUrl: users.avatarUrl })
-      .from(users)
-      .where(eq(users.id, userId));
-    await this.db.update(users).set({ avatarUrl }).where(eq(users.id, userId));
-    return current?.avatarUrl ?? null;
+    return this.db.transaction(async (tx) => {
+      // The row lock makes parallel uploads take turns, so each one gets the
+      // avatar it really replaced and no file is left behind.
+      const [current] = await tx
+        .select({ avatarUrl: users.avatarUrl })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
+      if (!current) throw new UnauthorizedException();
+      await tx.update(users).set({ avatarUrl }).where(eq(users.id, userId));
+      return current.avatarUrl;
+    });
   }
 
 
@@ -184,6 +208,11 @@ export class AuthService {
   async generateTelegramLink(userId: string) {
     const token = randomBytes(16).toString('hex');
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    // Every request adds a row; clear the ones that can no longer be used.
+    await this.db
+      .delete(telegramLinkTokens)
+      .where(and(eq(telegramLinkTokens.userId, userId), lt(telegramLinkTokens.expiresAt, new Date())));
 
     // Only the hash is stored, so a database copy cannot redeem the link.
     // Must match hashLinkToken in apps/notifier telegram-link.service.
