@@ -53,7 +53,7 @@ export function useCredentialsAuth(mode: Mode) {
       setFormError(
         error instanceof AuthApiError
           ? error.message
-          : "An unexpected error occurred. Please try again.",
+          : "Щось пішло не так. Спробуйте ще раз.",
       );
     } finally {
       setIsSubmitting(false);

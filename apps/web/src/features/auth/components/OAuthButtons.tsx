@@ -22,11 +22,12 @@ export function OAuthButtons() {
             key={id}
             type="button"
             variant="outline"
+            className="w-full"
             isLoading={pendingProvider === id}
             onClick={() => startOAuth(id)}
           >
             <Icon className="h-4 w-4" />
-            Continue with {label}
+            Продовжити з {label}
           </Button>
         );
       })}

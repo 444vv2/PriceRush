@@ -7,16 +7,16 @@ import { Divider } from "@/components/ui/Divider";
 export default function RegisterPage() {
   return (
     <AuthCard
-      title="Create an account"
-      subtitle="Register to save your shopping carts and track discounts."
+      title="Реєстрація"
+      subtitle="Створіть акаунт, щоб зберігати кошик і стежити за знижками."
       footer={
         <>
-          Already have an account?{" "}
+          Уже є акаунт?{" "}
           <Link
             href="/login"
-            className="font-medium text-emerald-600 hover:text-emerald-700"
+            className="font-medium text-accent hover:text-accent"
           >
-            Log in
+            Увійти
           </Link>
         </>
       }
@@ -25,8 +25,8 @@ export default function RegisterPage() {
         <CredentialsForm mode="register" />
         <Divider />
         <OAuthButtons />
-        <p className="text-center text-xs text-neutral-400">
-          By registering, you agree to our rules.
+        <p className="text-center text-sm text-muted">
+          Реєструючись, ви погоджуєтеся з нашими правилами.
         </p>
       </div>
     </AuthCard>

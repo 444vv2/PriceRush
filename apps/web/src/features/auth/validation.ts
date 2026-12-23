@@ -19,13 +19,13 @@ export function validateCredentials(
   const errors: CredentialsFormErrors = {};
 
   if (mode === "register" && !values.name.trim()) {
-    errors.name = "Name is required";
+    errors.name = "Введіть ім'я";
   }
   if (!isValidEmail(values.email)) {
-    errors.email = "Invalid email";
+    errors.email = "Перевірте адресу пошти";
   }
   if (values.password.length < 8) {
-    errors.password = "Minimum 8 characters";
+    errors.password = "Щонайменше 8 символів";
   }
 
   return errors;

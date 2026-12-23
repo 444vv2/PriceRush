@@ -29,12 +29,12 @@ function CallbackHandler() {
       .catch(() => router.replace("/login"));
   }, [searchParams, router]);
 
-  return <p>Signing you in…</p>;
+  return <p>Входимо…</p>;
 }
 
 export default function AuthCallbackPage() {
   return (
-    <Suspense fallback={<p>Signing you in…</p>}>
+    <Suspense fallback={<p>Входимо…</p>}>
       <CallbackHandler />
     </Suspense>
   );

@@ -15,7 +15,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
       {mode === 'register' && (
-        <FormField label="Name" htmlFor="name" error={errors.name}>
+        <FormField label="Ім'я" htmlFor="name" error={errors.name}>
           <Input
             id="name"
             value={values.name}
@@ -25,7 +25,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
         </FormField>
       )}
 
-      <FormField label="Email" htmlFor="email" error={errors.email}>
+      <FormField label="Пошта" htmlFor="email" error={errors.email}>
         <Input
           id="email"
           type="email"
@@ -35,7 +35,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
         />
       </FormField>
 
-      <FormField label="Password" htmlFor="password" error={errors.password}>
+      <FormField label="Пароль" htmlFor="password" error={errors.password}>
         <Input
           id="password"
           type="password"
@@ -45,10 +45,10 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
         />
       </FormField>
 
-      {formError && <p className="text-sm text-red-500">{formError}</p>}
+      {formError && <p className="text-sm text-danger">{formError}</p>}
 
-      <Button type="submit" isLoading={isSubmitting}>
-        {mode === 'register' ? 'Register' : 'Login'}
+      <Button type="submit" className="w-full" isLoading={isSubmitting}>
+        {mode === 'register' ? 'Зареєструватися' : 'Увійти'}
       </Button>
     </form>
   );
