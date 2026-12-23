@@ -24,7 +24,7 @@ export function useFavorites(): UseFavoritesResult {
         if (isMounted) setProducts(data);
       })
       .catch(() => {
-        if (isMounted) setError("Error loading favorite products.");
+        if (isMounted) setError("Не вдалося завантажити улюблені товари.");
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);
