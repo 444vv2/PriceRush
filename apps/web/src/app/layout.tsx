@@ -15,7 +15,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${firaSans.variable} ${firaCondensed.variable}`}
       suppressHydrationWarning
     >
-      <body>{children}</body>
+      {/* Extensions such as Grammarly add attributes to body before React loads. */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
