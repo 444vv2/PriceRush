@@ -27,7 +27,7 @@ export class PriceEventsConsumer
 
   async onApplicationBootstrap(): Promise<void> {
     await this.consumer.connect();
-    // Never from the beginning: that would send out every old price drop.
+    // Never from the beginning: that would send out every old price.
     await this.consumer.subscribe({
       topic: KAFKA_TOPICS.PRICE_EVENTS,
       fromBeginning: false,
@@ -53,7 +53,6 @@ export class PriceEventsConsumer
       return;
     }
 
-    if (event.changeType !== 'dropped') return;
-    await this.notifications.notifyPriceDrop(event);
+    await this.notifications.notifyOffer(event);
   }
 }

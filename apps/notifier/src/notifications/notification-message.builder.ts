@@ -81,7 +81,9 @@ export function buildDiscountHtmlMessage(data: DiscountMessageData): string {
   const formattedDetectedAt = formatDateTime(detectedDateIso, 'Europe/Kyiv');
 
   const lines = [
-    '🔥 <b>Ціна знизилася!</b>',
+    data.oldPrice != null
+      ? '🔥 <b>Знижка на ваш товар!</b>'
+      : '🔥 <b>Ціна вже така, як ви хотіли!</b>',
     '',
     `🛒 <b>Товар:</b> ${safeTitle}`,
     `🏬 <b>Мережа:</b> ${safeStore}`,

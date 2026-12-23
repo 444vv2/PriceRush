@@ -7,6 +7,7 @@ import {
   boolean,
   index,
   unique,
+  primaryKey,
   integer,
   date,
 } from "drizzle-orm/pg-core";
@@ -168,6 +169,24 @@ export const priceAlerts = pgTable(
   (t) => ({
     // productId first: the notifier looks alerts up by product.
     uniqProductUser: unique().on(t.productId, t.userId),
+  }),
+);
+
+/** The offer each alert was last notified about, so it is not sent again. */
+export const alertNotifications = pgTable(
+  "alert_notifications",
+  {
+    alertId: uuid("alert_id")
+      .notNull()
+      .references(() => priceAlerts.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    price: numeric("price").notNull(),
+    lastSeenAt: timestamp("last_seen_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.alertId, t.storeId] }),
   }),
 );
 

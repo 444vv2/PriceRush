@@ -1,12 +1,19 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, gte, isNotNull, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { users, priceAlerts, products, stores } from '@pricerush/shared-types';
+import {
+  alertNotifications,
+  users,
+  priceAlerts,
+  products,
+  stores,
+} from '@pricerush/shared-types';
 import type { PriceEventMessage } from '@pricerush/shared-types';
 import * as schema from '@pricerush/shared-types';
 import { db as defaultDb } from './db';
 import { TelegramBotService } from './telegram/telegram-bot.service';
 import { NotificationMessageBuilder } from './notifications/notification-message.builder';
+import { isDiscounted, isNewOffer } from './notifications/offer-rules';
 import { DRIZZLE_DB } from './telegram/telegram-link.service';
 
 export interface NotificationDispatchResult {
@@ -25,13 +32,33 @@ export class ProductNotificationService {
     private readonly messageBuilder: NotificationMessageBuilder,
   ) {}
 
-  /** Messages everyone whose alert on this product matches the new price. */
-  async notifyPriceDrop(
+  /**
+   * Messages everyone whose alert matches the offer: any discount from the
+   * regular price, or a price down to the target. One offer is sent once.
+   */
+  async notifyOffer(
     event: PriceEventMessage,
   ): Promise<NotificationDispatchResult> {
     const result = { successful: 0, failed: 0 };
 
-    const recipients = await this.findRecipients(event.productId, event.price);
+    const discounted = isDiscounted(event.price, event.oldPrice);
+    const alerts = await this.findMatchingAlerts(event, discounted);
+    if (alerts.length === 0) return result;
+
+    const now = new Date();
+    const recipients = alerts.filter((alert) =>
+      isNewOffer(event.price, alert, now),
+    );
+    for (const alert of alerts) {
+      if (!recipients.includes(alert)) {
+        await this.remember(
+          alert.alertId,
+          event.storeId,
+          alert.price ?? event.price,
+          now,
+        );
+      }
+    }
     if (recipients.length === 0) return result;
 
     const [[product], [store]] = await Promise.all([
@@ -49,36 +76,71 @@ export class ProductNotificationService {
       productName: product?.name ?? 'Товар',
       storeName: store?.name ?? 'Супермаркет',
       newPrice: event.price,
-      oldPrice: event.oldPrice,
+      oldPrice: discounted ? event.oldPrice : null,
       discountPercent: event.discountPercent,
       validUntil: event.validUntil,
     });
 
     // shortcut: one message at a time, add a queue once a product has hundreds of alerts
-    for (const { chatId } of recipients) {
+    for (const { alertId, chatId } of recipients) {
       if (!chatId) continue;
       const sent = await this.send(chatId, messageHtml, product?.imageUrl);
-      if (sent) result.successful++;
-      else result.failed++;
+      if (sent) {
+        result.successful++;
+        await this.remember(alertId, event.storeId, event.price, now);
+      } else {
+        // Not remembered, so the next collection tries again.
+        result.failed++;
+      }
     }
 
     this.logger.log(
-      `Price drop on ${event.productId}: ${result.successful} sent, ${result.failed} failed`,
+      `Offer on ${event.productId}: ${result.successful} sent, ${result.failed} failed`,
     );
     return result;
   }
 
-  private findRecipients(productId: string, price: string) {
+  private remember(
+    alertId: string,
+    storeId: string,
+    price: string,
+    lastSeenAt: Date,
+  ) {
     return this.db
-      .select({ chatId: users.telegramChatId })
+      .insert(alertNotifications)
+      .values({ alertId, storeId, price, lastSeenAt })
+      .onConflictDoUpdate({
+        target: [alertNotifications.alertId, alertNotifications.storeId],
+        set: { price, lastSeenAt },
+      });
+  }
+
+  private findMatchingAlerts(
+    { productId, storeId, price }: PriceEventMessage,
+    discounted: boolean,
+  ) {
+    return this.db
+      .select({
+        alertId: priceAlerts.id,
+        chatId: users.telegramChatId,
+        price: alertNotifications.price,
+        lastSeenAt: alertNotifications.lastSeenAt,
+      })
       .from(priceAlerts)
       .innerJoin(users, eq(priceAlerts.userId, users.id))
+      .leftJoin(
+        alertNotifications,
+        and(
+          eq(alertNotifications.alertId, priceAlerts.id),
+          eq(alertNotifications.storeId, storeId),
+        ),
+      )
       .where(
         and(
           eq(priceAlerts.productId, productId),
           isNotNull(users.telegramChatId),
           or(
-            eq(priceAlerts.notifyOnAnyDrop, true),
+            discounted ? eq(priceAlerts.notifyOnAnyDrop, true) : undefined,
             gte(priceAlerts.targetPrice, price),
           ),
         ),

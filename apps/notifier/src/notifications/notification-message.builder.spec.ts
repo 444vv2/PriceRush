@@ -54,7 +54,7 @@ describe('NotificationMessageBuilder', () => {
         sourceUrl: 'https://silpo.ua/product/12345',
       });
 
-      expect(message).toContain('🔥 <b>Ціна знизилася!</b>');
+      expect(message).toContain('🔥 <b>Знижка на ваш товар!</b>');
       expect(message).toContain(
         '🛒 <b>Товар:</b> Молоко &quot;Яготинське&quot; 2.6% 900г',
       );

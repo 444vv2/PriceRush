@@ -9,6 +9,14 @@ const EVENT = {
   changeType: 'dropped' as const,
 };
 
+/** An alert row; without a price nothing was sent for it yet. */
+const alert = (chatId: string, price: string | null = null) => ({
+  alertId: `alert-${chatId}`,
+  chatId,
+  price,
+  lastSeenAt: price === null ? null : new Date(),
+});
+
 /** Each select() resolves to the next result, in the order the service asks. */
 function setup(...results: object[][]) {
   const select = jest.fn(() => {
@@ -16,27 +24,35 @@ function setup(...results: object[][]) {
     const query = {
       from: () => query,
       innerJoin: () => query,
+      leftJoin: () => query,
       where: () => rows,
     };
     return query;
+  });
+  const saved: object[] = [];
+  const insert = () => ({
+    values: (row: object) => {
+      saved.push(row);
+      return { onConflictDoUpdate: () => Promise.resolve() };
+    },
   });
   const bot = {
     sendMessage: jest.fn<Promise<boolean>, string[]>().mockResolvedValue(true),
     sendPhoto: jest.fn<Promise<boolean>, string[]>().mockResolvedValue(true),
   };
   const service = new ProductNotificationService(
-    { select } as never,
+    { select, insert } as never,
     bot as never,
     new NotificationMessageBuilder(),
   );
-  return { select, bot, service };
+  return { select, saved, bot, service };
 }
 
 describe('ProductNotificationService', () => {
   it('sends nothing and looks nothing up when no alert matches', async () => {
     const { select, bot, service } = setup([]);
 
-    expect(await service.notifyPriceDrop(EVENT)).toEqual({
+    expect(await service.notifyOffer(EVENT)).toEqual({
       successful: 0,
       failed: 0,
     });
@@ -47,12 +63,12 @@ describe('ProductNotificationService', () => {
 
   it('sends every recipient a photo card with the product and the store', async () => {
     const { bot, service } = setup(
-      [{ chatId: '111' }, { chatId: '222' }],
+      [alert('111'), alert('222')],
       [{ name: 'Банани 1кг', imageUrl: 'https://img.test/banana.jpg' }],
       [{ name: 'Рукавичка' }],
     );
 
-    expect(await service.notifyPriceDrop(EVENT)).toEqual({
+    expect(await service.notifyOffer(EVENT)).toEqual({
       successful: 2,
       failed: 0,
     });
@@ -70,17 +86,40 @@ describe('ProductNotificationService', () => {
 
   it('falls back to text when the photo fails, and counts failures', async () => {
     const { bot, service } = setup(
-      [{ chatId: '111' }, { chatId: '222' }],
+      [alert('111'), alert('222')],
       [{ name: 'Сир', imageUrl: 'https://img.test/broken.jpg' }],
       [{ name: 'АТБ' }],
     );
     bot.sendPhoto.mockResolvedValue(false);
     bot.sendMessage.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
-    expect(await service.notifyPriceDrop(EVENT)).toEqual({
+    expect(await service.notifyOffer(EVENT)).toEqual({
       successful: 1,
       failed: 1,
     });
     expect(bot.sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('remembers what was sent, but not what failed', async () => {
+    const { saved, bot, service } = setup(
+      [alert('111'), alert('222')],
+      [{ name: 'Сир' }],
+      [{ name: 'АТБ' }],
+    );
+    bot.sendMessage.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    await service.notifyOffer(EVENT);
+    expect(saved).toEqual([
+      expect.objectContaining({ alertId: 'alert-111', price: '32.90' }),
+    ]);
+  });
+
+  it('stays silent about an offer already sent, keeping the lowest price', async () => {
+    const { saved, bot, service } = setup([alert('111', '30.00')]);
+
+    await service.notifyOffer(EVENT);
+    expect(bot.sendPhoto).not.toHaveBeenCalled();
+    expect(bot.sendMessage).not.toHaveBeenCalled();
+    expect(saved).toEqual([expect.objectContaining({ price: '30.00' })]);
   });
 });
