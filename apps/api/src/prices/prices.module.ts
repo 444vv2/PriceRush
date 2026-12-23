@@ -8,5 +8,6 @@ import { ProductPriceFieldsResolver } from './product-price-fields.resolver';
 @Module({
   imports: [StoresModule, ProductsModule],
   providers: [PricesService, PricesResolver, ProductPriceFieldsResolver],
+  exports: [PricesService],
 })
 export class PricesModule {}

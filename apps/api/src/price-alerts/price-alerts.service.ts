@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
@@ -9,15 +10,22 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '@pricerush/shared-types';
 import { priceAlerts, products } from '@pricerush/shared-types';
 import { DRIZZLE } from '../db/drizzle.module';
+import { KafkaProducerService } from '../kafka/producer';
+import { PricesService } from '../prices/prices.service';
+import { isCurrentOffer } from './is-current-offer';
 import { productSelect, ProductsService } from '../products/products.service';
 
 const PRICE_FORMAT = /^\d{1,6}(\.\d{1,2})?$/;
 
 @Injectable()
 export class PriceAlertsService {
+  private readonly logger = new Logger(PriceAlertsService.name);
+
   constructor(
     @Inject(DRIZZLE) private readonly db: NodePgDatabase<typeof schema>,
     private readonly productsService: ProductsService,
+    private readonly pricesService: PricesService,
+    private readonly kafkaProducer: KafkaProducerService,
   ) {}
 
   findByUser(userId: string) {
@@ -64,7 +72,29 @@ export class PriceAlertsService {
         set: { targetPrice, notifyOnAnyDrop },
       })
       .returning();
+
+    // The alert is saved either way; the next collection repeats these offers.
+    await this.publishCurrentOffers(productId).catch((err) =>
+      this.logger.error(`Could not publish offers of ${productId}:`, err),
+    );
     return { ...alert, product };
+  }
+
+  /** Lets the notifier tell the user at once about a discount already on. */
+  private async publishCurrentOffers(productId: string): Promise<void> {
+    const offers = await this.pricesService.findByProduct(productId);
+    await this.kafkaProducer.publishPriceEvents(
+      offers
+        .filter((offer) => isCurrentOffer(offer))
+        .map((offer) => ({
+          productId,
+          storeId: offer.storeId,
+          price: offer.price,
+          oldPrice: offer.oldPrice ?? undefined,
+          validUntil: offer.validUntil ?? undefined,
+          changeType: 'unchanged' as const,
+        })),
+    );
   }
 
   async remove(userId: string, id: string): Promise<boolean> {

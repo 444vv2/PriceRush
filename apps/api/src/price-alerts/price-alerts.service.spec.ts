@@ -8,7 +8,12 @@ describe('PriceAlertsService', () => {
     const products = { findOne: jest.fn().mockResolvedValue(product) };
     return {
       db,
-      service: new PriceAlertsService(db as never, products as never),
+      service: new PriceAlertsService(
+        db as never,
+        products as never,
+        {} as never,
+        {} as never,
+      ),
     };
   };
 
