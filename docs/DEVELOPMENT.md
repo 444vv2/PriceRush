@@ -4,19 +4,19 @@
 
 ## Змінні оточення
 
-У кожного сервісу свій файл `.env`, зразок поруч у `.env.example`. Файли `.env` не комітяться.
+У кожного сервісу свій файл `.env` у теці сервісу, рядки мають вигляд `ЗМІННА=значення`. Файли `.env` не комітяться.
 
 | Змінна | Де | Обов'язкова | Для чого |
 |---|---|---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | корінь | ні, типово `pricerush` | Доступ до бази в Docker |
 | `POSTGRES_PORT`, `REDIS_PORT`, `KAFKA_PORT`, `KAFKA_UI_PORT` | корінь | ні | Порти, якщо стандартні зайняті |
-| `DATABASE_URL` | api, normalizer, notifier | так | Підключення до Postgres |
+| `DATABASE_URL` | api, normalizer, notifier | так | Підключення до Postgres: `postgresql://<користувач>:<пароль>@localhost:5432/<база>` |
 | `KAFKA_BROKERS` | api, collector, normalizer, notifier | ні, `localhost:9092` | Адреса Kafka |
 | `REDIS_URL` або `REDIS_HOST` + `REDIS_PORT` | api, normalizer | ні, `localhost:6379` | Адреса Redis |
-| `FRONTEND_URL` | api | так, без неї api не стартує | Адреса сайту для CORS і повернення після входу |
+| `FRONTEND_URL` | api | так, без неї api не стартує | Адреса сайту для CORS і повернення після входу, локально `http://localhost:3000` |
 | `JWT_SECRET`, `JWT_REFRESH_SECRET` | api | так | Підпис токенів. Два різні випадкові рядки |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | api | так | Вхід через Google |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL` | api | так | Вхід через GitHub |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | api | так | Вхід через Google. Адреса повернення локально: `http://localhost:3001/auth/google/callback` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL` | api | так | Вхід через GitHub. Адреса повернення локально: `http://localhost:3001/auth/github/callback` |
 | `TELEGRAM_BOT_TOKEN` | notifier | для сповіщень | Токен від @BotFather. Без нього бот мовчить |
 | `TELEGRAM_BOT_USERNAME` | api, notifier | для сповіщень | Ім'я бота без `@`, з нього будується посилання |
 | `TELEGRAM_BOT_NAME` | api, notifier | ні | Стара назва `TELEGRAM_BOT_USERNAME`, читається, якщо нової немає |
