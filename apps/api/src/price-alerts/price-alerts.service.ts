@@ -91,6 +91,8 @@ export class PriceAlertsService {
           storeId: offer.storeId,
           price: offer.price,
           oldPrice: offer.oldPrice ?? undefined,
+          bulkPrice: offer.bulkPrice ?? undefined,
+          bulkMinQuantity: offer.bulkMinQuantity ?? undefined,
           validUntil: offer.validUntil ?? undefined,
           changeType: 'unchanged' as const,
         })),
