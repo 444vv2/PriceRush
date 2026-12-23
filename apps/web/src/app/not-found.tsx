@@ -21,28 +21,27 @@ const LINK_CLASS =
 export default function NotFound() {
   return (
     <main
-      lang="uk"
-      className={`${rubik.className} flex min-h-screen items-center justify-center overflow-x-hidden bg-green-900 px-6 py-12 text-white`}
+      className={`${rubik.className} flex min-h-screen items-center justify-center overflow-x-hidden bg-board px-6 py-12 text-white`}
     >
       <div className="flex w-full max-w-[1080px] flex-wrap items-center justify-center gap-x-24 gap-y-14">
         <div className="flex max-w-[520px] flex-[1_1_320px] flex-col gap-6">
           <h1 className="text-[clamp(38px,5vw,60px)] leading-[1.05] font-bold text-balance">
             Цю сторінку не пробили на касі
           </h1>
-          <p className="max-w-[42ch] text-lg text-green-100">
+          <p className="max-w-[42ch] text-lg text-muted">
             Посилання застаріло або в адресі помилка. Знижки й ваш кошик на
             місці.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
               href="/dashboard"
-              className={`${LINK_CLASS} border-white bg-white text-green-900 hover:border-green-100 hover:bg-green-100`}
+              className={`${LINK_CLASS} border-white bg-white text-board hover:border-muted hover:bg-muted`}
             >
               Перейти до знижок
             </Link>
             <Link
               href="/cart"
-              className={`${LINK_CLASS} border-green-300 hover:bg-green-800`}
+              className={`${LINK_CLASS} border-muted hover:bg-panel`}
             >
               Відкрити кошик
             </Link>
