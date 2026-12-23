@@ -114,6 +114,26 @@ describe('ProductNotificationService', () => {
     ]);
   });
 
+  it('treats a lower price from several pieces as the offer', async () => {
+    const { saved, bot, service } = setup(
+      [alert('111')],
+      [{ name: 'Коктейль' }],
+      [{ name: 'Сільпо' }],
+    );
+
+    await service.notifyOffer({
+      ...EVENT,
+      price: '90.99',
+      oldPrice: undefined,
+      bulkPrice: '71.90',
+      bulkMinQuantity: 2,
+    });
+    const [, html] = bot.sendMessage.mock.calls[0];
+    expect(html).toContain('Ціна від 2 шт');
+    expect(html).toContain('Знижка на ваш товар');
+    expect(saved).toEqual([expect.objectContaining({ price: '71.90' })]);
+  });
+
   it('stays silent about an offer already sent, keeping the lowest price', async () => {
     const { saved, bot, service } = setup([alert('111', '30.00')]);
 

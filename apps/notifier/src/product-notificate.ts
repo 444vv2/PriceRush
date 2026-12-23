@@ -41,20 +41,26 @@ export class ProductNotificationService {
   ): Promise<NotificationDispatchResult> {
     const result = { successful: 0, failed: 0 };
 
-    const discounted = isDiscounted(event.price, event.oldPrice);
-    const alerts = await this.findMatchingAlerts(event, discounted);
+    // An offer "from 2 pieces" counts as the promo; the message states the condition.
+    const price = event.bulkPrice ?? event.price;
+    const regularPrice = event.oldPrice ?? event.price;
+    const discounted = isDiscounted(price, regularPrice);
+    const alerts = await this.findMatchingAlerts(
+      { ...event, price },
+      discounted,
+    );
     if (alerts.length === 0) return result;
 
     const now = new Date();
     const recipients = alerts.filter((alert) =>
-      isNewOffer(event.price, alert, now),
+      isNewOffer(price, alert, now),
     );
     for (const alert of alerts) {
       if (!recipients.includes(alert)) {
         await this.remember(
           alert.alertId,
           event.storeId,
-          alert.price ?? event.price,
+          alert.price ?? price,
           now,
         );
       }
@@ -75,8 +81,11 @@ export class ProductNotificationService {
     const messageHtml = this.messageBuilder.buildDiscount({
       productName: product?.name ?? 'Товар',
       storeName: store?.name ?? 'Супермаркет',
-      newPrice: event.price,
-      oldPrice: discounted ? event.oldPrice : null,
+      newPrice: price,
+      oldPrice: discounted ? regularPrice : null,
+      bulk: event.bulkMinQuantity
+        ? { minQuantity: event.bulkMinQuantity, singlePrice: event.price }
+        : null,
       discountPercent: event.discountPercent,
       validUntil: event.validUntil,
     });
@@ -87,7 +96,7 @@ export class ProductNotificationService {
       const sent = await this.send(chatId, messageHtml, product?.imageUrl);
       if (sent) {
         result.successful++;
-        await this.remember(alertId, event.storeId, event.price, now);
+        await this.remember(alertId, event.storeId, price, now);
       } else {
         // Not remembered, so the next collection tries again.
         result.failed++;

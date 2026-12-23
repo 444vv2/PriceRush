@@ -79,6 +79,21 @@ describe('NotificationMessageBuilder', () => {
       expect(message).not.toContain('Акція діє до');
     });
 
+    it('states the quantity a bulk price takes and the price of one piece', () => {
+      const message = builder.buildDiscount({
+        productName: 'Коктейль',
+        storeName: 'Сільпо',
+        newPrice: '71.90',
+        oldPrice: '90.99',
+        bulk: { minQuantity: 2, singlePrice: '90.99' },
+      });
+
+      expect(message).toContain(
+        '💰 <b>Ціна від 2 шт:</b> <b>🔥 71.90 грн</b> <b>(-21%)</b>\nЗа 1 шт: 90.99 грн',
+      );
+      expect(message).not.toContain('<s>');
+    });
+
     it('should format correctly when oldPrice is omitted', () => {
       const message = builder.buildDiscount({
         productName: 'Хлібці зернові',
