@@ -27,7 +27,7 @@ export function usePriceHistory(
         if (isMounted) setPoints(data);
       })
       .catch(() => {
-        if (isMounted) setError("Error loading price history.");
+        if (isMounted) setError("Не вдалося завантажити історію ціни.");
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);

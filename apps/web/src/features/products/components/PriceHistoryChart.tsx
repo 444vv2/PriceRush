@@ -1,71 +1,49 @@
 "use client";
 
 import { useState } from "react";
+import { Notice } from "@/components/ui/Notice";
 import { usePriceHistory } from "../usePriceHistory";
-import { PriceSparkline } from "./PriceSparkline";
 import type { PriceHistoryPeriod } from "../api";
+import { PriceStepChart } from "./PriceStepChart";
 
-const PERIODS: PriceHistoryPeriod[] = ["WEEK", "MONTH", "YEAR"];
+const PERIODS: { value: PriceHistoryPeriod; label: string }[] = [
+  { value: "WEEK", label: "Тиждень" },
+  { value: "MONTH", label: "Місяць" },
+  { value: "YEAR", label: "Рік" },
+];
 
-const PERIOD_LABELS: Record<PriceHistoryPeriod, string> = {
-  WEEK: "Week",
-  MONTH: "Month",
-  YEAR: "Year",
-};
-
-interface PriceHistoryChartProps {
-  productId: string;
-}
-
-export function PriceHistoryChart({ productId }: PriceHistoryChartProps) {
-  const [period, setPeriod] = useState<PriceHistoryPeriod>("WEEK");
+export function PriceHistoryChart({ productId }: { productId: string }) {
+  const [period, setPeriod] = useState<PriceHistoryPeriod>("MONTH");
   const { points, isLoading, error } = usePriceHistory(productId, period);
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-medium">Average Price History</h2>
-        <PeriodToggle period={period} onChange={setPeriod} />
+    <section className="min-w-0 rounded-[14px] bg-panel p-4 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5">
+        <h2 className="font-display text-[26px] font-semibold">Середня ціна, грн</h2>
+        <div role="group" aria-label="Період" className="flex gap-1">
+          {PERIODS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={period === value}
+              onClick={() => setPeriod(value)}
+              className="min-h-11 rounded-full px-4 hover:bg-line aria-pressed:bg-ink aria-pressed:text-board"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {isLoading && <p className="text-sm text-gray-500">Loading…</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      {!isLoading && !error && points.length < 2 && (
-        <p className="text-sm text-gray-500">
-          Not enough data to build the chart.
-        </p>
-      )}
-
-      {!isLoading && !error && points.length >= 2 && (
-        <PriceSparkline points={points} />
+      {error ? (
+        <Notice isError>{error}</Notice>
+      ) : isLoading ? (
+        <Notice>Завантаження…</Notice>
+      ) : points.length < 2 ? (
+        <Notice>Для графіка поки замало даних: потрібні ціни хоча б за два дні.</Notice>
+      ) : (
+        <PriceStepChart points={points} />
       )}
     </section>
-  );
-}
-
-interface PeriodToggleProps {
-  period: PriceHistoryPeriod;
-  onChange: (period: PriceHistoryPeriod) => void;
-}
-
-function PeriodToggle({ period, onChange }: PeriodToggleProps) {
-  return (
-    <div className="flex gap-1 rounded-md border border-gray-200 p-0.5">
-      {PERIODS.map((option) => (
-        <button
-          key={option}
-          type="button"
-          onClick={() => onChange(option)}
-          className={`rounded px-3 py-1 text-xs font-medium transition ${
-            period === option
-              ? "bg-green-600 text-white"
-              : "text-gray-500 hover:bg-gray-50"
-          }`}
-        >
-          {PERIOD_LABELS[option]}
-        </button>
-      ))}
-    </div>
   );
 }

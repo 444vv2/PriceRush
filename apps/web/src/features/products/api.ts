@@ -10,6 +10,7 @@ const PRICE_FIELDS = `
   isPromo
   cardRestricted
   collectedAt
+  validUntil
   product {
     id
     name
