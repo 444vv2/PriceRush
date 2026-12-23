@@ -94,22 +94,26 @@ export class AuthService {
       throw new ConflictException(OAUTH_EMAIL_TAKEN);
     }
 
-    const [user] = await this.db
-      .insert(users)
-      .values({
-        email: normalizeEmail(profile.email),
-        displayName: profile.displayName,
-        avatarUrl: profile.avatarUrl,
-      })
-      .returning();
+    // Both rows or neither: a user without the link could never sign in again,
+    // because the email check above would refuse them.
+    return this.db.transaction(async (tx) => {
+      const [user] = await tx
+        .insert(users)
+        .values({
+          email: normalizeEmail(profile.email),
+          displayName: profile.displayName,
+          avatarUrl: profile.avatarUrl,
+        })
+        .returning();
 
-    await this.db.insert(oauthAccounts).values({
-      userId: user.id,
-      provider: profile.provider,
-      providerAccountId: profile.providerAccountId,
+      await tx.insert(oauthAccounts).values({
+        userId: user.id,
+        provider: profile.provider,
+        providerAccountId: profile.providerAccountId,
+      });
+
+      return user;
     });
-
-    return user;
   }
 
   async registerWithPassword(
