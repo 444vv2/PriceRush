@@ -28,4 +28,6 @@ export interface PriceEventMessage {
   oldPrice?: string;
   discountPercent?: string;
   changeType: PriceChangeType;
+  /** Last day of the promo, YYYY-MM-DD, when known. */
+  validUntil?: string;
 }

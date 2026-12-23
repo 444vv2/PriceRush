@@ -89,5 +89,6 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
     price: msg.price,
     oldPrice: msg.oldPrice,
     changeType: diff.changeType,
+    validUntil: msg.validUntil,
   });
 }
