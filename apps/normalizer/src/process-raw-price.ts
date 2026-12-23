@@ -23,10 +23,19 @@ async function resolveStoreId(msg: RawPriceMessage): Promise<string> {
   return store.id;
 }
 
-async function refreshValidUntil(
+/** The parts of an offer that can change while its price stays the same. */
+const offerFields = (msg: RawPriceMessage) => ({
+  oldPrice: msg.oldPrice ?? null,
+  discountPercent: discountPercent(msg.price, msg.oldPrice),
+  isPromo: Boolean(msg.oldPrice),
+  validUntil: msg.validUntil ?? null,
+});
+
+/** Same price again: keep the rest of the offer and the time it was seen current. */
+async function refreshOffer(
   productId: string,
   storeId: string,
-  validUntil: string,
+  msg: RawPriceMessage,
 ): Promise<void> {
   const latest = db
     .select({ id: prices.id })
@@ -37,7 +46,7 @@ async function refreshValidUntil(
 
   await db
     .update(prices)
-    .set({ validUntil })
+    .set({ ...offerFields(msg), lastSeenAt: new Date(msg.scrapedAt) })
     .where(eq(prices.id, sql`(${latest})`));
 }
 
@@ -58,8 +67,7 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
     });
 
   if (!diff) {
-    // Same price, but the promo may have been extended: keep its end date current.
-    if (msg.validUntil) await refreshValidUntil(productId, storeId, msg.validUntil);
+    await refreshOffer(productId, storeId, msg);
     await publishEvent('unchanged');
     return;
   }
@@ -70,12 +78,9 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
       productId,
       storeId,
       price: msg.price,
-      oldPrice: msg.oldPrice ?? null,
-      discountPercent: discountPercent(msg.price, msg.oldPrice),
-      isPromo: Boolean(msg.oldPrice),
+      ...offerFields(msg),
       cardRestricted: false,
       collectedAt: new Date(msg.scrapedAt),
-      validUntil: msg.validUntil ?? null,
     })
     .returning();
 
