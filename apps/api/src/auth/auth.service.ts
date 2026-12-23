@@ -34,12 +34,13 @@ export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 const emailEquals = (email: string) => sql`lower(${users.email}) = ${normalizeEmail(email)}`;
 
 function assertValidCredentials(email: string, password: string) {
-  const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const isValidEmail =
+    typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   if (!isValidEmail) {
-    throw new ConflictException('Invalid email');
+    throw new BadRequestException('Invalid email');
   }
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new ConflictException(
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    throw new BadRequestException(
       `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
     );
   }
