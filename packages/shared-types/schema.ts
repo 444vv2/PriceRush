@@ -140,6 +140,8 @@ export const prices = pgTable(
     isPromo: boolean("is_promo").notNull().default(false),
     cardRestricted: boolean("card_restricted").notNull().default(false),
     collectedAt: timestamp("collected_at").defaultNow().notNull(),
+    /** When a later collection last saw the same offer; null if none has yet. */
+    lastSeenAt: timestamp("last_seen_at"),
     /** Last day the promo price is valid, when the retailer publishes it. */
     validUntil: date("valid_until"),
   },

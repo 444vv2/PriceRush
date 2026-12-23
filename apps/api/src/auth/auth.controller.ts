@@ -199,9 +199,9 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const token = req.cookies?.[REFRESH_COOKIE_NAME];
-    if (!token) {
-      throw new UnauthorizedException('Refresh token not found');
-    }
+    // A visitor who never signed in is not an error; a 401 would only fill
+    // the browser console on every visit.
+    if (!token) return { accessToken: null };
     let payload: { sub: string };
     try {
       payload = this.authService.verifyRefreshToken(token);

@@ -23,8 +23,8 @@
 | `TELEGRAM_POLLING` | notifier | ні | `false` вимикає приймання `/start` |
 | `NODE_ENV` | api | ні | `production` передає cookie лише через HTTPS |
 | `NOTIFIER_PORT` | notifier | ні, `3004` | Порт сервісу |
-| `NEXT_PUBLIC_API_URL` | web | ні, `http://localhost:3001` | Адреса api |
-| `NEXT_PUBLIC_WS_URL` | web | ні | Адреса підписок, якщо відрізняється від api |
+| `NEXT_PUBLIC_API_URL` | web | ні, `http://localhost:3001` | Куди сайт передає запити з `/api/*`. Для `next build` задається під час збірки |
+| `DEV_TUNNEL_HOST` | web | ні | Домен тунелю без `https://`, якому dev-сервер віддаватиме скрипти |
 
 Випадковий рядок для JWT:
 
@@ -48,6 +48,29 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 | Перевірити збір без запису | `npm run collect:dry-run -w collector -- <мережа>` |
 
 Тестів для сайту ще немає. Скрипт `test:e2e` у сервісах не працює: він посилається на теку `test/`, якої немає.
+
+## Сайт на телефоні
+
+Телефон і комп'ютер мають бути в одній мережі. Адресу дізнайтеся з `ipconfig` (рядок IPv4) і відкрийте на телефоні `http://<адреса>:3000`. Працює все, крім входу через Google і GitHub: провайдер повертає на `localhost`, а на телефоні це сам телефон. Google до того ж не приймає адреси виду `http://192.168…`.
+
+Щоб перевірити й цей вхід, є два шляхи.
+
+**Android через USB.** Телефон відкриває `http://localhost:3000`, налаштування не змінюються. Потрібне ввімкнене налагодження USB.
+
+```powershell
+adb reverse tcp:3000 tcp:3000
+```
+
+```powershell
+adb reverse tcp:3001 tcp:3001
+```
+
+**HTTPS-тунель на порт 3000** (cloudflared, ngrok). Поки він працює, сайт відкритий для всіх, хто знає адресу.
+
+1. У `apps/api/.env`: `FRONTEND_URL=https://<домен>`, `GOOGLE_CALLBACK_URL=https://<домен>/api/auth/google/callback`, для GitHub так само.
+2. У `apps/web/.env`: `DEV_TUNNEL_HOST=<домен>`.
+3. Додайте ці адреси повернення в налаштуваннях застосунку Google і GitHub.
+4. Перезапустіть api та web.
 
 ## Зміни в базі
 

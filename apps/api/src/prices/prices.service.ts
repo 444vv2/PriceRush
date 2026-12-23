@@ -22,6 +22,7 @@ import {
   StoreDiscountSort,
   StoreDiscountsFilter,
 } from './models/store-discounts-filter.input';
+import { isCurrentOffer, UNDATED_OFFER_DAYS } from './is-current-offer';
 import { productSelect } from '../products/products.service';
 
 const MAX_PAGE_SIZE = 100;
@@ -64,7 +65,10 @@ export class PricesService {
       .where(inArray(prices.id, latestIds))
       .orderBy(prices.price);
 
-    return rows.map((r) => ({ ...r.price, store: r.store }));
+    // After a promo ends the real price is unknown until the next collection.
+    return rows
+      .filter((r) => !r.price.isPromo || isCurrentOffer(r.price))
+      .map((r) => ({ ...r.price, store: r.store }));
   }
 
   async findLowestPrice(productId: string) {
@@ -79,6 +83,19 @@ export class PricesService {
       .from(prices)
       .where(eq(prices.storeId, storeId))
       .orderBy(prices.productId, desc(prices.collectedAt));
+  }
+
+  /** Promos of the store that are still on: isCurrentOffer() in SQL. */
+  private currentPromos(storeId: string) {
+    return and(
+      inArray(prices.id, this.latestIdsInStore(storeId)),
+      eq(prices.isPromo, true),
+      sql`case when ${prices.validUntil} is not null
+        then ${prices.validUntil} >= (now() at time zone 'Europe/Kyiv')::date
+        else coalesce(${prices.lastSeenAt}, ${prices.collectedAt}) >
+          (now() at time zone 'utc') - make_interval(days => ${UNDATED_OFFER_DAYS}::int)
+        end`,
+    );
   }
 
   async findDiscountsByStore(
@@ -108,10 +125,7 @@ export class PricesService {
 
     // discount_percent is not stored for older rows, so rank by the actual prices.
     const discount = sql`(1 - ${prices.price} / nullif(${prices.oldPrice}, 0))`;
-    const conditions: (SQL | undefined)[] = [
-      inArray(prices.id, this.latestIdsInStore(storeId)),
-      eq(prices.isPromo, true),
-    ];
+    const conditions: (SQL | undefined)[] = [this.currentPromos(storeId)];
 
     const words = (filter.search ?? '').trim().split(/\s+/).filter(Boolean);
     for (const word of words) {
@@ -175,10 +189,7 @@ export class PricesService {
 
   /** Types, brands and the price range of the store's current promos. */
   async findStoreFacets(storeId: string) {
-    const where = and(
-      inArray(prices.id, this.latestIdsInStore(storeId)),
-      eq(prices.isPromo, true),
-    );
+    const where = this.currentPromos(storeId);
     const count = sql<number>`count(*)::int`;
 
     const [types, brands, [range]] = await Promise.all([

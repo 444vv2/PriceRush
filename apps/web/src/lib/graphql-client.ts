@@ -1,10 +1,13 @@
 import { GraphQLClient, ClientError } from "graphql-request";
 import { useAuthStore } from "@/stores/auth-store";
 import { endSession, refreshAccessToken } from "./api-client";
+import { API_URL } from "./api-url";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
-export const graphqlClient = new GraphQLClient(`${API_URL}/graphql`);
+// The client accepts only absolute addresses. Requests run in the browser.
+const ORIGIN = typeof window === "undefined" ? "" : window.location.origin;
+
+export const graphqlClient = new GraphQLClient(`${ORIGIN}${API_URL}/graphql`);
 
 export async function graphqlRequest<T, V extends object = object>(
   query: string,

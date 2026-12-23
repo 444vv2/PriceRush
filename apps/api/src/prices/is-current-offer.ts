@@ -1,9 +1,13 @@
-const UNDATED_OFFER_DAYS = 7;
+export const UNDATED_OFFER_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** False for a promo that is over, or one without an end date not seen lately. */
 export function isCurrentOffer(
-  offer: { validUntil: string | null; collectedAt: Date },
+  offer: {
+    validUntil: string | null;
+    collectedAt: Date;
+    lastSeenAt: Date | null;
+  },
   now = new Date(),
 ): boolean {
   if (offer.validUntil) {
@@ -11,7 +15,6 @@ export function isCurrentOffer(
     const today = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' });
     return offer.validUntil >= today;
   }
-  return (
-    now.getTime() - offer.collectedAt.getTime() < UNDATED_OFFER_DAYS * DAY_MS
-  );
+  const seenAt = offer.lastSeenAt ?? offer.collectedAt;
+  return now.getTime() - seenAt.getTime() < UNDATED_OFFER_DAYS * DAY_MS;
 }

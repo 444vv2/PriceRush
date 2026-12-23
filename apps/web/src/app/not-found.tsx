@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Rubik } from "next/font/google";
 import Link from "next/link";
-
-const rubik = Rubik({ subsets: ["latin", "cyrillic"] });
-const mono = JetBrains_Mono({ subsets: ["latin", "cyrillic"] });
+import { mono, rubik } from "./fonts";
 
 export const metadata: Metadata = {
   title: "Сторінку не знайдено | PriceRush",

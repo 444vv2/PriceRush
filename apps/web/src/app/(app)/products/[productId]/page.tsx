@@ -23,7 +23,7 @@ export default function ProductPage() {
   if (prices.length === 0) {
     return (
       <p className="p-6 text-sm text-gray-500">
-        Prices for this product are not found yet.
+        There are no current prices for this product.
       </p>
     );
   }

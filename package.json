@@ -12,5 +12,14 @@
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.10"
+  },
+  "overrides": {
+    "@apollo/server-plugin-landing-page-graphql-playground": {
+      "@apollo/server": "^5.5.5"
+    },
+    "@graphql-tools/utils": "^12.0.2",
+    "@nestjs/graphql": {
+      "ws": "^8.23.0"
+    }
   }
 }
