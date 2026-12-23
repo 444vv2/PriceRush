@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service';
 
 const makeService = (db: object = {}) => new AuthService(db as never, {} as never);
@@ -38,6 +39,30 @@ describe('AuthService', () => {
       ).rejects.toThrow('link failed');
       expect(tx.insert).toHaveBeenCalledTimes(2);
       expect(db.insert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('validatePasswordLogin', () => {
+    const service = makeService({
+      select: () =>
+        selecting([
+          { id: 'oauth-only', passwordHash: null },
+          { id: 'first', passwordHash: bcrypt.hashSync('password-a', 4) },
+          { id: 'second', passwordHash: bcrypt.hashSync('password-b', 4) },
+        ]),
+    });
+
+    it.each([
+      ['password-a', 'first'],
+      ['password-b', 'second'],
+    ])('finds the account %s belongs to among same-email rows', async (password, id) => {
+      await expect(service.validatePasswordLogin('ann@x.com', password)).resolves.toMatchObject({ id });
+    });
+
+    it('refuses a password no row has', async () => {
+      await expect(service.validatePasswordLogin('ann@x.com', 'password-c')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
     });
   });
 

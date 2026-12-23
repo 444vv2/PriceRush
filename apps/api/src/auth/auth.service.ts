@@ -144,22 +144,25 @@ export class AuthService {
   }
 
   async validatePasswordLogin(email: string, password: string) {
-    const [user] = await this.db
+    // Several rows only for accounts made before emails were lower-cased
+    // ("Ann@x.com" and "ann@x.com"); the password tells which one is meant.
+    const candidates = await this.db
       .select()
       .from(users)
       .where(emailEquals(email));
 
-    // One message and one bcrypt comparison for every failure, so the response
-    // does not reveal whether the email exists or which provider it uses.
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      user?.passwordHash ?? DUMMY_HASH,
-    );
-    if (!user?.passwordHash || !isPasswordValid) {
-      throw new UnauthorizedException(INVALID_LOGIN);
+    for (const user of candidates) {
+      if (user.passwordHash && (await bcrypt.compare(password, user.passwordHash))) {
+        return user;
+      }
     }
 
-    return user;
+    // One message and at least one bcrypt comparison for every failure, so the
+    // response does not reveal whether the email exists or which provider it uses.
+    if (!candidates.some((user) => user.passwordHash)) {
+      await bcrypt.compare(password, DUMMY_HASH);
+    }
+    throw new UnauthorizedException(INVALID_LOGIN);
   }
 
   /** Sets the avatar and returns the previous one, so its file can be removed. */
