@@ -74,7 +74,7 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
               Сповіщення в Telegram
             </h2>
             <p className="text-xs text-gray-500">
-              Миттєві сповіщення про знижки на товари з вашого обраного
+              Повідомлення, щойно ціна на вибраний товар знизиться
             </p>
           </div>
         </div>
@@ -128,7 +128,7 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
         ) : (
           <div className="space-y-4">
             <p className="text-xs text-gray-600">
-              Підключіть бота PriceRush, щоб не пропустити найкращі ціни на ваші обрані товари в супермаркетах Львова (АТБ, Сільпо, Рукавичка тощо).
+              Підключіть бота PriceRush, а потім увімкніть сповіщення на сторінці товару. Стежимо за цінами в супермаркетах Львова (АТБ, Сільпо, Рукавичка тощо).
             </p>
 
             {!generatedLink ? (

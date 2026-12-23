@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useCurrentUser } from "@/features/account/useCurrentUser";
 import { ProfileCard } from "@/features/account/components/ProfileCard";
 import { AvatarUploader } from "@/features/account/components/AvatarUploader";
+import { MyAlerts } from "@/features/alerts/components/MyAlerts";
 import { TelegramLinkCard } from "@/features/account/components/TelegramLinkCard";
 
 export default function AccountPage() {
@@ -39,6 +40,8 @@ export default function AccountPage() {
       <ProfileCard user={user} />
 
       <TelegramLinkCard user={user} onChanged={refetch} />
+
+      <MyAlerts />
     </div>
   );
 }
