@@ -27,7 +27,7 @@ export default function AccountPage() {
   const avatarUrl = uploadedAvatarUrl ?? user.avatarUrl;
 
   return (
-    <div className="max-w-md space-y-6 p-6">
+    <div className="max-w-md space-y-6 p-4 sm:p-6">
       <h1 className="text-lg font-semibold">Account</h1>
 
       <AvatarUploader

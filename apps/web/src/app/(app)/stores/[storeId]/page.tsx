@@ -1,12 +1,14 @@
 "use client";
 
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useStoreDiscounts } from "@/features/stores/useStoreDiscounts";
 import { useStoreFacets } from "@/features/stores/useStoreFacets";
 import { useStoreFilters } from "@/features/stores/useStoreFilters";
 import { DiscountProductCard } from "@/features/stores/components/DiscountProductCard";
 import { StoreSideFilters, StoreToolbar } from "@/features/stores/components/StoreFilters";
+import { CloseIcon } from "@/components/layout/nav-icons";
+import { cn } from "@/lib/cn";
 
 function StoreDiscounts() {
   const params = useParams<{ storeId: string }>();
@@ -17,6 +19,19 @@ function StoreDiscounts() {
     filter,
     isActive,
   );
+
+  // Below lg the side filters open as a full-screen panel.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFiltersOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [filtersOpen]);
 
   // Load the next page when the end of the list scrolls into view.
   const sentinel = useRef<HTMLDivElement>(null);
@@ -32,7 +47,7 @@ function StoreDiscounts() {
   }, [loadMore]);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold">Store Discounts</h1>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
@@ -42,18 +57,56 @@ function StoreDiscounts() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-        <aside className="order-2 lg:order-1">
-          <StoreSideFilters
+        <aside
+          role={filtersOpen ? "dialog" : undefined}
+          aria-modal={filtersOpen || undefined}
+          aria-label="Фільтри"
+          className={cn(
+            filtersOpen
+              ? "fixed inset-0 z-50 flex flex-col bg-white"
+              : "hidden",
+            "lg:static lg:z-auto lg:block lg:bg-transparent",
+          )}
+        >
+          <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 lg:hidden">
+            <h2 className="text-base font-semibold">Фільтри</h2>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              aria-label="Закрити фільтри"
+              className="rounded-md p-2 text-gray-500 hover:bg-gray-50"
+            >
+              <CloseIcon className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 lg:overflow-visible lg:p-0">
+            <StoreSideFilters
+              filter={filter}
+              update={update}
+              facets={facets}
+              isActive={isActive}
+              reset={reset}
+            />
+          </div>
+          <div className="border-t border-gray-200 p-4 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="w-full rounded-lg bg-green-600 py-2.5 text-sm font-medium text-white hover:bg-green-700"
+            >
+              Показати товари ({total})
+            </button>
+          </div>
+        </aside>
+
+        {/* min-w-0: the scrollable chip row must not widen the grid column. */}
+        <div className="min-w-0 space-y-4">
+          <StoreToolbar
             filter={filter}
             update={update}
             facets={facets}
-            isActive={isActive}
-            reset={reset}
+            onOpenFilters={() => setFiltersOpen(true)}
           />
-        </aside>
-
-        <div className="order-1 space-y-4 lg:order-2">
-          <StoreToolbar filter={filter} update={update} facets={facets} />
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
