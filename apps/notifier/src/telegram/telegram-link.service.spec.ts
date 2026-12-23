@@ -6,7 +6,7 @@ describe('TelegramLinkService', () => {
   let mockDb: any;
 
   beforeEach(async () => {
-    process.env.TELEGRAM_BOT_NAME = 'TestPriceRushBot';
+    process.env.TELEGRAM_BOT_USERNAME = 'TestPriceRushBot';
 
     mockDb = {
       insert: jest.fn().mockReturnValue({

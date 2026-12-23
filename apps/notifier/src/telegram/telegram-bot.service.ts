@@ -40,7 +40,8 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit(): Promise<void> {
     if (!this.bot) return;
 
-    if (process.env.TELEGRAM_POLLING === 'true') {
+    // Polling is the only way the bot receives /start, so it is on by default.
+    if (process.env.TELEGRAM_POLLING !== 'false') {
       this.startPolling();
     }
   }

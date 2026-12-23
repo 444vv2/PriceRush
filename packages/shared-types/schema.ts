@@ -7,6 +7,7 @@ import {
   boolean,
   index,
   unique,
+  primaryKey,
   integer,
   date,
 } from "drizzle-orm/pg-core";
@@ -151,18 +152,43 @@ export const prices = pgTable(
   }),
 );
 
-export const priceAlerts = pgTable("price_alerts", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id),
-  productId: uuid("product_id")
-    .notNull()
-    .references(() => products.id),
-  targetPrice: numeric("target_price"),
-  notifyOnAnyDrop: boolean("notify_on_any_drop").notNull().default(true),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const priceAlerts = pgTable(
+  "price_alerts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    targetPrice: numeric("target_price"),
+    notifyOnAnyDrop: boolean("notify_on_any_drop").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    // productId first: the notifier looks alerts up by product.
+    uniqProductUser: unique().on(t.productId, t.userId),
+  }),
+);
+
+/** The offer each alert was last notified about, so it is not sent again. */
+export const alertNotifications = pgTable(
+  "alert_notifications",
+  {
+    alertId: uuid("alert_id")
+      .notNull()
+      .references(() => priceAlerts.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    price: numeric("price").notNull(),
+    lastSeenAt: timestamp("last_seen_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.alertId, t.storeId] }),
+  }),
+);
 
 export const brands = pgTable("brands", {
   id: uuid("id").primaryKey().defaultRandom(),

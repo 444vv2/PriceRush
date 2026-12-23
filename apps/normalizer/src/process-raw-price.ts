@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { prices, stores } from '@pricerush/shared-types';
-import type { RawPriceMessage } from '@pricerush/shared-types';
+import type { PriceChangeType, RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './db';
 import { upsertProduct } from './matching/product-matcher';
 import { detectPriceDiff } from './pricing/price-diff-detector';
@@ -46,10 +46,21 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
   const { productId } = await upsertProduct(msg);
 
   const diff = await detectPriceDiff(productId, storeId, msg.price);
+  // Unchanged prices are published too: a promo may be back at the same price.
+  const publishEvent = (changeType: PriceChangeType) =>
+    publishPriceEvent({
+      productId,
+      storeId,
+      price: msg.price,
+      oldPrice: msg.oldPrice,
+      changeType,
+      validUntil: msg.validUntil,
+    });
 
   if (!diff) {
     // Same price, but the promo may have been extended: keep its end date current.
     if (msg.validUntil) await refreshValidUntil(productId, storeId, msg.validUntil);
+    await publishEvent('unchanged');
     return;
   }
 
@@ -83,11 +94,5 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
     });
   }
 
-  await publishPriceEvent({
-    productId,
-    storeId,
-    price: msg.price,
-    oldPrice: msg.oldPrice,
-    changeType: diff.changeType,
-  });
+  await publishEvent(diff.changeType);
 }

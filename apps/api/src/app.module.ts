@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { FavoritesModule } from './favorites/favorites.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { PriceHistoryModule } from './price-history/price-history.module';
+import { PriceAlertsModule } from './price-alerts/price-alerts.module';
 import { RedisModule } from './redis/redis.module';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { GraphQLModule } from '@nestjs/graphql';
@@ -36,6 +37,7 @@ import { join } from 'path';
     FavoritesModule,
     SchedulerModule,
     PriceHistoryModule,
+    PriceAlertsModule,
   ],
 })
 export class AppModule {}

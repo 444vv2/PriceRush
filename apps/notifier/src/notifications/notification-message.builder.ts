@@ -7,7 +7,8 @@ export interface DiscountMessageData {
   oldPrice?: string | number | null;
   discountPercent?: string | number | null;
   detectedAt?: string | Date;
-  validUntil?: string | Date | null;
+  /** YYYY-MM-DD */
+  validUntil?: string | null;
   sourceUrl?: string | null;
 }
 
@@ -32,6 +33,11 @@ export function calculateDiscountPercent(
 export function formatPrice(price: string | number): string {
   const num = typeof price === 'number' ? price : parseFloat(price);
   return isNaN(num) ? String(price) : num.toFixed(2);
+}
+
+/** "2027-01-05" -> "05.01.2027"; a plain date has no time or timezone to convert. */
+export function formatDay(isoDate: string): string {
+  return isoDate.split('-').reverse().join('.');
 }
 
 export function buildDiscountHtmlMessage(data: DiscountMessageData): string {
@@ -74,18 +80,10 @@ export function buildDiscountHtmlMessage(data: DiscountMessageData): string {
         : new Date().toISOString();
   const formattedDetectedAt = formatDateTime(detectedDateIso, 'Europe/Kyiv');
 
-  // До якого часу діє
-  let formattedValidUntil = 'до закінчення акційного періоду';
-  if (data.validUntil) {
-    const validUntilIso =
-      data.validUntil instanceof Date
-        ? data.validUntil.toISOString()
-        : String(data.validUntil);
-    formattedValidUntil = formatDateTime(validUntilIso, 'Europe/Kyiv');
-  }
-
   const lines = [
-    '🔥 <b>Знижка на обраний товар!</b>',
+    data.oldPrice != null
+      ? '🔥 <b>Знижка на ваш товар!</b>'
+      : '🔥 <b>Ціна вже така, як ви хотіли!</b>',
     '',
     `🛒 <b>Товар:</b> ${safeTitle}`,
     `🏬 <b>Мережа:</b> ${safeStore}`,
@@ -93,8 +91,11 @@ export function buildDiscountHtmlMessage(data: DiscountMessageData): string {
     `💰 <b>Ціна:</b> ${priceLine}`,
     '',
     `⏱ <b>Зафіксовано:</b> ${formattedDetectedAt}`,
-    `⏳ <b>Дійсна до:</b> ${formattedValidUntil}`,
   ];
+
+  if (data.validUntil) {
+    lines.push(`⏳ <b>Акція діє до:</b> ${formatDay(data.validUntil)}`);
+  }
 
   if (data.sourceUrl) {
     lines.push(

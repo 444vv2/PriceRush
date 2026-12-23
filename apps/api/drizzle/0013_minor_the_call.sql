@@ -1,0 +1,1 @@
+ALTER TABLE "price_alerts" ADD CONSTRAINT "price_alerts_product_id_user_id_unique" UNIQUE("product_id","user_id");

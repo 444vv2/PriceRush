@@ -19,13 +19,17 @@ export interface RawPriceMessage {
   scrapedAt: string;
 }
 
-export type PriceChangeType = "updated" | "dropped" | "restored";
+export type PriceChangeType = "updated" | "dropped" | "restored" | "unchanged";
 
+/** Sent for every collected price, changed or not. */
 export interface PriceEventMessage {
   productId: string;
   storeId: string;
   price: string;
+  /** Regular price the discount is counted from, when there is one. */
   oldPrice?: string;
   discountPercent?: string;
   changeType: PriceChangeType;
+  /** Last day of the promo, YYYY-MM-DD, when known. */
+  validUntil?: string;
 }

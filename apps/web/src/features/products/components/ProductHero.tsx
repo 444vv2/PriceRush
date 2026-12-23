@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { Product, Price } from "@/features/catalog/types";
+import { PriceAlertButton } from "@/features/alerts/components/PriceAlertButton";
 import { AddToCartButton } from "@/features/cart/components/AddToCartButton";
 import { FavoriteButton } from "@/features/favorites/components/FavoriteButton";
 import { calculateSavingsPercent } from "../format";
@@ -38,7 +39,10 @@ export function ProductHero({ product, visiblePrices }: ProductHeroProps) {
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <AddToCartButton productId={product.id} />
           <FavoriteButton productId={product.id} />
-          <PriceAlertButton />
+          <PriceAlertButton
+            productId={product.id}
+            currentPrice={cheapest?.price}
+          />
         </div>
       </div>
     </div>
@@ -104,18 +108,5 @@ function PriceBlock({ cheapest, mostExpensive }: PriceBlockProps) {
         </p>
       )}
     </div>
-  );
-}
-
-function PriceAlertButton() {
-  return (
-    <button
-      type="button"
-      disabled
-      title="This feature is not yet implemented"
-      className="cursor-not-allowed rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-300"
-    >
-      Price Alert
-    </button>
   );
 }

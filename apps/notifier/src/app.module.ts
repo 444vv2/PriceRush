@@ -7,6 +7,7 @@ import {
 } from './telegram/telegram-link.service';
 import { NotificationMessageBuilder } from './notifications/notification-message.builder';
 import { ProductNotificationService } from './product-notificate';
+import { PriceEventsConsumer } from './kafka/price-events.consumer';
 
 @Module({
   imports: [],
@@ -20,6 +21,7 @@ import { ProductNotificationService } from './product-notificate';
     TelegramLinkService,
     NotificationMessageBuilder,
     ProductNotificationService,
+    PriceEventsConsumer,
   ],
   exports: [
     TelegramBotService,
