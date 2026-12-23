@@ -163,6 +163,12 @@ describe('AtbParser', () => {
       expect(promoEndDate('до 20.12', dec22)).toBe('2026-12-20');
     });
 
+    it('takes a December date seen in January as last year\'s', () => {
+      const jan5 = new Date(2027, 0, 5);
+      expect(promoEndDate('до 28.12', jan5)).toBe('2026-12-28');
+      expect(promoEndDate('до 15.01', jan5)).toBe('2027-01-15');
+    });
+
     it('returns null without a valid DD.MM date', () => {
       expect(promoEndDate('', dec22)).toBeNull();
       expect(promoEndDate('до 31.13', dec22)).toBeNull();

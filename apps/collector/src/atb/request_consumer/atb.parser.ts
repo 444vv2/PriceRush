@@ -8,8 +8,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * "до 05.01" -> "2027-01-05" when today is 2026-12-22. The badge has no year:
- * a date more than a month before today is taken as next year's.
+ * "до 05.01" -> "2027-01-05" when today is 2026-12-22. The badge has no year,
+ * so it gets the one that puts the date between a month ago and 11 months ahead.
  */
 export function promoEndDate(text: string, today: Date): string | null {
   const match = text.match(/(\d{1,2})\.(\d{1,2})/);
@@ -20,9 +20,9 @@ export function promoEndDate(text: string, today: Date): string | null {
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
 
   let year = today.getFullYear();
-  if (new Date(year, month - 1, day).getTime() < today.getTime() - 31 * DAY_MS) {
-    year += 1;
-  }
+  const daysAhead = (new Date(year, month - 1, day).getTime() - today.getTime()) / DAY_MS;
+  if (daysAhead < -31) year += 1;
+  else if (daysAhead > 365 - 31) year -= 1;
   return `${year}-${pad(month)}-${pad(day)}`;
 }
 
