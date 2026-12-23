@@ -50,11 +50,11 @@ describe('NotificationMessageBuilder', () => {
         oldPrice: '48.90',
         discountPercent: '21',
         detectedAt: '2026-09-09T18:00:00.000Z',
-        validUntil: '2026-09-16T23:59:59.000Z',
+        validUntil: '2026-09-16',
         sourceUrl: 'https://silpo.ua/product/12345',
       });
 
-      expect(message).toContain('🔥 <b>Знижка на обраний товар!</b>');
+      expect(message).toContain('🔥 <b>Ціна знизилася!</b>');
       expect(message).toContain(
         '🛒 <b>Товар:</b> Молоко &quot;Яготинське&quot; 2.6% 900г',
       );
@@ -63,7 +63,7 @@ describe('NotificationMessageBuilder', () => {
         '<s>48.90 грн</s> ➔ <b>🔥 38.50 грн</b> <b>(-21%)</b>',
       );
       expect(message).toContain('⏱ <b>Зафіксовано:</b>');
-      expect(message).toContain('⏳ <b>Дійсна до:</b>');
+      expect(message).toContain('⏳ <b>Акція діє до:</b> 16.09.2026');
       expect(message).toContain('href="https://silpo.ua/product/12345"');
     });
 
@@ -76,7 +76,7 @@ describe('NotificationMessageBuilder', () => {
       });
 
       expect(message).toContain('<b>(-25%)</b>');
-      expect(message).toContain('до закінчення акційного періоду');
+      expect(message).not.toContain('Акція діє до');
     });
 
     it('should format correctly when oldPrice is omitted', () => {

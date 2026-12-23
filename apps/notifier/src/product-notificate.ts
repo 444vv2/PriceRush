@@ -1,36 +1,17 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq, and, isNotNull } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { users, favorites, products, stores } from '@pricerush/shared-types';
+import { users, priceAlerts, products, stores } from '@pricerush/shared-types';
+import type { PriceEventMessage } from '@pricerush/shared-types';
 import * as schema from '@pricerush/shared-types';
 import { db as defaultDb } from './db';
 import { TelegramBotService } from './telegram/telegram-bot.service';
-import {
-  NotificationMessageBuilder,
-  DiscountMessageData,
-} from './notifications/notification-message.builder';
+import { NotificationMessageBuilder } from './notifications/notification-message.builder';
 import { DRIZZLE_DB } from './telegram/telegram-link.service';
 
-export interface ProductDiscountNotificationInput {
-  productId: string;
-  storeId?: string;
-  storeName?: string;
-  productName?: string;
-  imageUrl?: string | null;
-  newPrice: string | number;
-  oldPrice?: string | number | null;
-  discountPercent?: string | number | null;
-  detectedAt?: string | Date;
-  validUntil?: string | Date | null;
-  sourceUrl?: string | null;
-}
-
 export interface NotificationDispatchResult {
-  productId: string;
-  totalRecipients: number;
   successful: number;
   failed: number;
-  recipientChatIds: string[];
 }
 
 @Injectable()
@@ -44,152 +25,78 @@ export class ProductNotificationService {
     private readonly messageBuilder: NotificationMessageBuilder,
   ) {}
 
-  async notifyFavoriteDiscount(
-    input: ProductDiscountNotificationInput,
+  /** Messages everyone whose alert on this product matches the new price. */
+  async notifyPriceDrop(
+    event: PriceEventMessage,
   ): Promise<NotificationDispatchResult> {
-    let productName = input.productName;
-    let imageUrl = input.imageUrl;
+    const result = { successful: 0, failed: 0 };
 
-    if (!productName) {
-      const [productRecord] = await this.db
-        .select({
-          canonicalName: products.canonicalName,
-          imageUrl: products.imageUrl,
-        })
+    const recipients = await this.findRecipients(event.productId, event.price);
+    if (recipients.length === 0) return result;
+
+    const [[product], [store]] = await Promise.all([
+      this.db
+        .select({ name: products.canonicalName, imageUrl: products.imageUrl })
         .from(products)
-        .where(eq(products.id, input.productId))
-        .limit(1);
-
-      if (productRecord) {
-        productName = productRecord.canonicalName;
-        if (imageUrl === undefined) {
-          imageUrl = productRecord.imageUrl;
-        }
-      } else {
-        productName = 'Товар';
-      }
-    }
-
-    let storeName = input.storeName;
-    if (!storeName && input.storeId) {
-      const [storeRecord] = await this.db
-        .select({
-          name: stores.name,
-          chain: stores.chain,
-        })
+        .where(eq(products.id, event.productId)),
+      this.db
+        .select({ name: stores.name })
         .from(stores)
-        .where(eq(stores.id, input.storeId))
-        .limit(1);
+        .where(eq(stores.id, event.storeId)),
+    ]);
 
-      storeName = storeRecord?.name ?? storeRecord?.chain ?? 'Супермаркет';
-    } else if (!storeName) {
-      storeName = 'Супермаркет';
-    }
+    const messageHtml = this.messageBuilder.buildDiscount({
+      productName: product?.name ?? 'Товар',
+      storeName: store?.name ?? 'Супермаркет',
+      newPrice: event.price,
+      oldPrice: event.oldPrice,
+      discountPercent: event.discountPercent,
+      validUntil: event.validUntil,
+    });
 
-    const interestedUsers = await this.db
-      .select({
-        userId: users.id,
-        telegramChatId: users.telegramChatId,
-      })
-      .from(favorites)
-      .innerJoin(users, eq(favorites.userId, users.id))
-      .where(
-        and(
-          eq(favorites.productId, input.productId),
-          isNotNull(users.telegramChatId),
-        ),
-      );
-
-    if (interestedUsers.length === 0) {
-      this.logger.log(
-        `No Telegram-linked subscribers found for product ${input.productId}`,
-      );
-      return {
-        productId: input.productId,
-        totalRecipients: 0,
-        successful: 0,
-        failed: 0,
-        recipientChatIds: [],
-      };
-    }
-
-    const discountData: DiscountMessageData = {
-      productName,
-      storeName,
-      newPrice: input.newPrice,
-      oldPrice: input.oldPrice,
-      discountPercent: input.discountPercent,
-      detectedAt: input.detectedAt,
-      validUntil: input.validUntil,
-      sourceUrl: input.sourceUrl,
-    };
-
-    const messageHtml = this.messageBuilder.buildDiscount(discountData);
-
-    let successful = 0;
-    let failed = 0;
-    const recipientChatIds: string[] = [];
-
-    for (const user of interestedUsers) {
-      const chatId = user.telegramChatId;
+    // shortcut: one message at a time, add a queue once a product has hundreds of alerts
+    for (const { chatId } of recipients) {
       if (!chatId) continue;
-
-      recipientChatIds.push(chatId);
-      let sent = false;
-
-      if (imageUrl) {
-        sent = await this.botService.sendPhoto(chatId, imageUrl, messageHtml, {
-          parse_mode: 'HTML',
-        });
-      }
-
-      if (!sent) {
-        sent = await this.botService.sendMessage(chatId, messageHtml, {
-          parse_mode: 'HTML',
-        });
-      }
-
-      if (sent) {
-        successful++;
-      } else {
-        failed++;
-      }
+      const sent = await this.send(chatId, messageHtml, product?.imageUrl);
+      if (sent) result.successful++;
+      else result.failed++;
     }
 
     this.logger.log(
-      `Notified subscribers for product ${input.productId}: ${successful} succeeded, ${failed} failed out of ${recipientChatIds.length}`,
+      `Price drop on ${event.productId}: ${result.successful} sent, ${result.failed} failed`,
     );
-
-    return {
-      productId: input.productId,
-      totalRecipients: recipientChatIds.length,
-      successful,
-      failed,
-      recipientChatIds,
-    };
+    return result;
   }
 
-  async sendDirectNotification(
-    chatId: string | number,
-    data: DiscountMessageData,
+  private findRecipients(productId: string, price: string) {
+    return this.db
+      .select({ chatId: users.telegramChatId })
+      .from(priceAlerts)
+      .innerJoin(users, eq(priceAlerts.userId, users.id))
+      .where(
+        and(
+          eq(priceAlerts.productId, productId),
+          isNotNull(users.telegramChatId),
+          or(
+            eq(priceAlerts.notifyOnAnyDrop, true),
+            gte(priceAlerts.targetPrice, price),
+          ),
+        ),
+      );
+  }
+
+  private async send(
+    chatId: string,
+    messageHtml: string,
     imageUrl?: string | null,
   ): Promise<boolean> {
-    const messageHtml = this.messageBuilder.buildDiscount(data);
-
-    if (imageUrl) {
-      const sent = await this.botService.sendPhoto(
-        chatId,
-        imageUrl,
-        messageHtml,
-        {
-          parse_mode: 'HTML',
-        },
-      );
-      if (sent) return true;
+    const options = { parse_mode: 'HTML' } as const;
+    if (
+      imageUrl &&
+      (await this.botService.sendPhoto(chatId, imageUrl, messageHtml, options))
+    ) {
+      return true;
     }
-
-    return this.botService.sendMessage(chatId, messageHtml, {
-      parse_mode: 'HTML',
-    });
+    return this.botService.sendMessage(chatId, messageHtml, options);
   }
 }
