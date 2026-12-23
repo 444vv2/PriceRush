@@ -28,6 +28,9 @@ import { productSelect } from '../products/products.service';
 const MAX_PAGE_SIZE = 100;
 const ENDING_SOON_DAYS = 3;
 
+// discount_percent is not stored for older rows, so rank by the actual prices.
+const discount = sql`(1 - ${prices.price} / nullif(${prices.oldPrice}, 0))`;
+
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 const isDefaultFilter = (f: StoreDiscountsFilter) =>
@@ -76,19 +79,19 @@ export class PricesService {
     return lowest ?? null;
   }
 
-  /** Latest price row per product in the store: the current offer. */
-  private latestIdsInStore(storeId: string) {
+  /** Latest price row per product and store (all stores by default): the current offers. */
+  private latestIds(storeId?: string) {
     return this.db
-      .selectDistinctOn([prices.productId], { id: prices.id })
+      .selectDistinctOn([prices.storeId, prices.productId], { id: prices.id })
       .from(prices)
-      .where(eq(prices.storeId, storeId))
-      .orderBy(prices.productId, desc(prices.collectedAt));
+      .where(storeId ? eq(prices.storeId, storeId) : undefined)
+      .orderBy(prices.storeId, prices.productId, desc(prices.collectedAt));
   }
 
-  /** Promos of the store that are still on: isCurrentOffer() in SQL. */
-  private currentPromos(storeId: string) {
+  /** Promos that are still on, in one store or in all: isCurrentOffer() in SQL. */
+  private currentPromos(storeId?: string) {
     return and(
-      inArray(prices.id, this.latestIdsInStore(storeId)),
+      inArray(prices.id, this.latestIds(storeId)),
       eq(prices.isPromo, true),
       sql`case when ${prices.validUntil} is not null
         then ${prices.validUntil} >= (now() at time zone 'Europe/Kyiv')::date
@@ -123,8 +126,6 @@ export class PricesService {
       }
     }
 
-    // discount_percent is not stored for older rows, so rank by the actual prices.
-    const discount = sql`(1 - ${prices.price} / nullif(${prices.oldPrice}, 0))`;
     const conditions: (SQL | undefined)[] = [this.currentPromos(storeId)];
 
     const words = (filter.search ?? '').trim().split(/\s+/).filter(Boolean);
@@ -185,6 +186,51 @@ export class PricesService {
     }
 
     return result;
+  }
+
+  /** Current promos counted by store and by the day they end. */
+  findPromoCalendar() {
+    return this.db
+      .select({
+        storeId: prices.storeId,
+        date: prices.validUntil,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(prices)
+      .where(this.currentPromos())
+      .groupBy(prices.storeId, prices.validUntil)
+      .orderBy(asc(prices.validUntil));
+  }
+
+  /** Promos whose last day is `date`, the biggest discount first. */
+  async findPromosEndingOn(date: string, storeIds?: string[], page = 1, limit = 20) {
+    const where = and(
+      this.currentPromos(),
+      eq(prices.validUntil, date),
+      storeIds && inArray(prices.storeId, storeIds),
+    );
+    const safeLimit = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE);
+
+    const [rows, [{ count }]] = await Promise.all([
+      this.db
+        .select({ price: prices, product: productSelect, store: stores })
+        .from(prices)
+        .innerJoin(products, eq(prices.productId, products.id))
+        .innerJoin(stores, eq(prices.storeId, stores.id))
+        .where(where)
+        .orderBy(sql`${discount} desc nulls last`, asc(prices.id))
+        .limit(safeLimit)
+        .offset((Math.max(page, 1) - 1) * safeLimit),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(prices)
+        .where(where),
+    ]);
+
+    return {
+      items: rows.map((r) => ({ ...r.price, product: r.product, store: r.store })),
+      total: count,
+    };
   }
 
   /** Types, brands and the price range of the store's current promos. */

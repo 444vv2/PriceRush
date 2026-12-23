@@ -93,6 +93,14 @@ type Product {
   type: String!
 }
 
+type PromoDay {
+  count: Int!
+
+  """Last day of the promos (YYYY-MM-DD); null when the store does not say"""
+  date: String
+  storeId: ID!
+}
+
 type Query {
   isFavorited(productId: ID!): Boolean!
   myAlerts: [PriceAlert!]!
@@ -100,6 +108,16 @@ type Query {
   myFavorites: [Product!]!
   priceComparison(productId: ID!): [Price!]!
   priceHistory(period: PriceHistoryPeriod!, productId: ID!): [PricePoint!]!
+  promoCalendar: [PromoDay!]!
+  promosEndingOn(
+    """YYYY-MM-DD"""
+    date: String!
+    limit: Int! = 20
+    page: Int! = 1
+
+    """All stores when omitted"""
+    storeIds: [ID!]
+  ): DiscountPage!
   searchProducts(limit: Int! = 20, query: String!): [Product!]!
   storeDiscounts(filter: StoreDiscountsFilter, limit: Int! = 20, page: Int! = 1, storeId: ID!): DiscountPage!
   storeFacets(storeId: ID!): StoreFacets!
