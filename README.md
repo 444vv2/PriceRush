@@ -41,11 +41,7 @@ flowchart LR
    npx playwright install chromium
    ```
 
-2. Створіть файли `.env` з прикладів і заповніть їх. Що означає кожна змінна, описано в [DEVELOPMENT.md](docs/DEVELOPMENT.md#змінні-оточення).
-
-   ```powershell
-   Get-ChildItem -Recurse -Force -Filter .env.example -Depth 2 | ForEach-Object { $target = $_.FullName -replace '\.example$'; if (-not (Test-Path $target)) { Copy-Item $_.FullName $target } }
-   ```
+2. Створіть файли `.env` у `apps/api`, `apps/normalizer` та `apps/notifier`. Решті сервісів вистачає типових значень. Перелік змінних і приклади є в [DEVELOPMENT.md](docs/DEVELOPMENT.md#змінні-оточення).
 
 3. Підніміть інфраструктуру, створіть таблиці й додайте мережі.
 
