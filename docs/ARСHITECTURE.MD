@@ -69,8 +69,8 @@ PriceRush Lviv — SaaS для порівняння цін і моніторин
    в Postgres, api підписаний на цей канал і розсилає подію `priceUpdated` клієнтам, які
    підписані на відповідний `productId`.
 
-5. **Notifier** (окремий процес, консюмер `price-events`) — спрацьовує тільки коли ціна
-   впала (не на кожне оновлення), знаходить `PriceAlert`-и користувачів на цей продукт,
+5. **Notifier** (окремий процес, консюмер `price-events`) — спрацьовує, коли є знижка від
+   основної ціни (одну пропозицію надсилає один раз), знаходить `PriceAlert`-и користувачів на цей продукт,
    перевіряє поріг (`targetPrice` або `notifyOnAnyDrop`) і шле повідомлення в Telegram на
    збережений `chatId` (флоу прив'язки бота — як у п.7).
 
@@ -179,7 +179,7 @@ export const priceAlerts = pgTable('price_alerts', {
 |---|---|---|---|
 | `collect-requests` | api (scheduler) | collector | `{ retailerId, storeChain, storeExternalId }` |
 | `raw-prices` | collector | normalizer | `{ storeChain, storeExternalId, rawName, price, oldPrice?, barcode?, category?, imageUrl?, sourceUrl?, scrapedAt }` |
-| `price-events` | normalizer | notifier, api | `{ productId, storeId, price, oldPrice?, discountPercent?, changeType: "updated" \| "dropped" \| "restored" }` |
+| `price-events` | normalizer | notifier, api | `{ productId, storeId, price, oldPrice?, discountPercent?, changeType: "updated" \| "dropped" \| "restored" \| "unchanged" }` |
 
 8. Redis — ключі
 

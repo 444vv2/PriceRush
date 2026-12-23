@@ -12,7 +12,7 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 | `apps/api` | NestJS: GraphQL (Apollo, code-first → `src/schema.gql` генерується), REST `/auth/*`, `/uploads/*`, JWT + Google/GitHub OAuth, cron-scheduler, Kafka producer, Redis subscriber → GraphQL subscriptions. Порт **3001** | `npm run dev -w api` |
 | `apps/collector` | NestJS standalone: consumer `collect-requests` → `CollectorDispatcherService` → адаптер мережі (`RETAILER_COLLECTORS` у `src/retailers/`) → producer `raw-prices`. Збір через **Crawlee 4** | `npm run dev -w collector`; живий прогін без Kafka: `npm run collect:dry-run -w collector -- <atb\|rukavychka\|blyzenko\|silpo\|zakaz> [CHAIN]` |
 | `apps/normalizer` | Plain Node-скрипт (не Nest, хоч є `app.module.ts`): consumer `raw-prices` → матчинг товару → `prices` → Kafka `price-events` + Redis `prices:updates` | `npm start -w normalizer` (tsx) |
-| `apps/notifier` | NestJS: Telegram-бот (`/start <token>` прив'язка акаунта), сповіщення про падіння ціни за `price_alerts`. Порт 3004 | `npm run dev -w notifier` |
+| `apps/notifier` | NestJS: Telegram-бот (`/start <token>` прив'язка акаунта), сповіщення за `price_alerts`: знижка від основної ціни (`oldPrice`) або цільова ціна; надіслане пам'ятає `alert_notifications`, повтор лише коли дешевше або акції не було 3 дні. Порт 3004 | `npm run dev -w notifier` |
 | `apps/web` | Next.js 16 App Router (Turbopack), React 19, Tailwind, Zustand, `graphql-request`, graphql-ws. Код по фічах у `src/features/*` | `npm run dev -w my-app` (пакет так і названий) |
 | `packages/shared-types` | Drizzle-схема БД (`schema.ts`), Kafka-топіки/повідомлення, Redis-канали, `isRealBarcode`. Імпорт як `@pricerush/shared-types` | збирається в `dist/` через `prebuild` api/collector/normalizer |
 | `apps/api/drizzle` | SQL-міграції (0000–0009) + snapshots — **єдине місце міграцій** для всієї БД | `drizzle.config.ts` в api |
@@ -26,7 +26,7 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 |---|---|---|---|
 | Kafka `collect-requests` | api `SchedulerService` (cron кожні 12 год, мережі зі списку `IMPLEMENTED_RETAILERS`) | collector | `${retailerId}:${storeChain}`, `CollectRequestMessage` |
 | Kafka `raw-prices` | collector | normalizer (`normalizer-group`, `fromBeginning: true`) | `${storeChain}:${barcode ?? rawName}`, `RawPriceMessage` |
-| Kafka `price-events` | normalizer `kafka/producer.ts` | notifier (`notifier-group`, лише нові події, лише `changeType: "dropped"`) | `${storeId}:${productId}`, `PriceEventMessage` |
+| Kafka `price-events` | normalizer (кожна зібрана ціна, і без змін), api (поточні акції товару при збереженні алерту) | notifier (`notifier-group`, не з початку топіка) | `${storeId}:${productId}`, `PriceEventMessage` |
 | Redis pub/sub `prices:updates` | normalizer `redis/publisher.ts` | api `RedisSubscriberService` → `pubSub` `priceUpdated` / `storeDiscountAdded`, інвалідація `cache:top-discounts:<storeId>` | `PriceUpdatePubSubPayload` |
 | GraphQL WS (`graphql-ws`) | api `PricesResolver` `@Subscription` | web `usePriceComparison` | |
 
