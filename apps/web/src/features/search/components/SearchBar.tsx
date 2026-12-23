@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { SearchIcon } from "@/components/layout/nav-icons";
 import { useProductSearch } from "../useProductSearch";
 import { SearchResultsDropdown } from "./SearchResultsDropdown";
 
@@ -23,18 +24,22 @@ export function SearchBar() {
   };
 
   return (
-    <div className="relative w-full">
-      <input
-        type="text"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() =>
-          setTimeout(() => setIsFocused(false), BLUR_CLOSE_DELAY_MS)
-        }
-        placeholder="Швидкий пошук: молоко, яйця, олія, хліб..."
-        className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
-      />
+    <div className="relative min-w-0 flex-1">
+      <label className="flex h-12 items-center gap-2.5 rounded-full bg-panel px-4 focus-within:outline-2 focus-within:outline-accent sm:px-[18px]">
+        <SearchIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() =>
+            setTimeout(() => setIsFocused(false), BLUR_CLOSE_DELAY_MS)
+          }
+          aria-label="Пошук товару"
+          placeholder="Що шукаємо?"
+          className="min-w-0 flex-1 bg-transparent text-[17px] outline-none"
+        />
+      </label>
 
       {isDropdownOpen && (
         <SearchResultsDropdown
