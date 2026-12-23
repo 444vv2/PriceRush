@@ -4,7 +4,7 @@ import type { ProductWithLowestPrice } from "@/features/catalog/types";
 
 export interface PriceAlert {
   id: string;
-  /** null: any price drop triggers the alert. */
+  /** null: any discount triggers the alert. */
   targetPrice: string | null;
   product: Pick<ProductWithLowestPrice, "id" | "name" | "imageUrl" | "lowestPrice">;
 }

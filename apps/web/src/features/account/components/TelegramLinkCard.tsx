@@ -74,7 +74,7 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
               Сповіщення в Telegram
             </h2>
             <p className="text-xs text-gray-500">
-              Повідомлення, щойно ціна на вибраний товар знизиться
+              Повідомлення, щойно на вибраний товар з&apos;явиться знижка
             </p>
           </div>
         </div>
@@ -104,7 +104,7 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
         {isLinked ? (
           <div className="space-y-4">
             <p className="text-xs text-gray-600">
-              Ваш Telegram успішно синхронізовано! Бот надсилатиме вам картки товарів з актуальною ціною, розміром знижки та назвою магазину щойно ціна знизиться.
+              Ваш Telegram успішно синхронізовано! Бот надсилатиме вам картки товарів з актуальною ціною, розміром знижки та назвою магазину щойно з&apos;явиться знижка.
             </p>
             {user.telegramChatId && (
               <div className="flex items-center justify-between text-xs text-gray-500 bg-gray-50 rounded-md p-2.5">

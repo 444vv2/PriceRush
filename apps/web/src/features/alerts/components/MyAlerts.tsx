@@ -72,7 +72,7 @@ function AlertRow({ alert, onRemove }: AlertRowProps) {
           {product.name}
         </Link>
         <p className="text-xs text-gray-500">
-          {targetPrice ? `Коли буде до ${targetPrice} грн` : "Будь-яке падіння ціни"}
+          {targetPrice ? `Коли буде до ${targetPrice} грн` : "Будь-яка знижка"}
           {product.lowestPrice && ` · зараз ${product.lowestPrice.price} грн`}
         </p>
       </div>

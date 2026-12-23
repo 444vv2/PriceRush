@@ -121,7 +121,7 @@ function PriceAlertForm({
             onChange={() => setIsAnyDrop(true)}
             className="h-4 w-4 accent-green-600"
           />
-          Про будь-яке падіння ціни
+          Про будь-яку знижку
         </label>
         <label className="flex items-center gap-3">
           <input
@@ -131,7 +131,7 @@ function PriceAlertForm({
             onChange={() => setIsAnyDrop(false)}
             className="h-4 w-4 accent-green-600"
           />
-          Коли ціна впаде до потрібної
+          Коли ціна буде не вища за мою
         </label>
       </fieldset>
 
