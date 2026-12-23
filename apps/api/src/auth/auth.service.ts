@@ -167,12 +167,17 @@ export class AuthService {
 
   /** Sets the avatar and returns the previous one, so its file can be removed. */
   async updateAvatar(userId: string, avatarUrl: string): Promise<string | null> {
-    const [current] = await this.db
-      .select({ avatarUrl: users.avatarUrl })
-      .from(users)
-      .where(eq(users.id, userId));
-    await this.db.update(users).set({ avatarUrl }).where(eq(users.id, userId));
-    return current?.avatarUrl ?? null;
+    return this.db.transaction(async (tx) => {
+      // The row lock makes parallel uploads take turns, so each one gets the
+      // avatar it really replaced and no file is left behind.
+      const [current] = await tx
+        .select({ avatarUrl: users.avatarUrl })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
+      await tx.update(users).set({ avatarUrl }).where(eq(users.id, userId));
+      return current?.avatarUrl ?? null;
+    });
   }
 
 
