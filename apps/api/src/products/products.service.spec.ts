@@ -25,9 +25,16 @@ describe('ProductsService.search', () => {
     expect(params()).toContain('%100\\%\\_%');
   });
 
+  it('skips a lone punctuation mark', async () => {
+    const { service, params } = setup();
+    await service.search('сік - апельсин');
+    expect(params()).toContain('%апельсин%');
+    expect(params()).not.toContain('%-%');
+  });
+
   it('does not query for a blank search', async () => {
     const { query, service } = setup();
-    expect(await service.search('   ')).toEqual([]);
+    expect(await service.search('  - ')).toEqual([]);
     expect(query).not.toHaveBeenCalled();
   });
 });

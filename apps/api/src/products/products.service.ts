@@ -45,7 +45,11 @@ export class ProductsService {
    * one by one: against a whole long name a short query is never similar enough.
    */
   async search(query: string, limit = 20) {
-    const words = query.trim().split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
+    // A lone "-" or "&" is not a word: hardly any name would contain it.
+    const words = query
+      .split(/\s+/)
+      .filter((word) => /[\p{L}\p{N}]/u.test(word))
+      .slice(0, MAX_WORDS);
     if (words.length === 0) return [];
 
     const name = products.canonicalName;
