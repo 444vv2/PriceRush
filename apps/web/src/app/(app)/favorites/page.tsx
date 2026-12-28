@@ -1,6 +1,7 @@
 "use client";
 
 import { Notice } from "@/components/ui/Notice";
+import { PageTitle } from "@/components/ui/PageTitle";
 import { useFavorites } from "@/features/favorites/useFavorites";
 import { FavoriteProductCard } from "@/features/favorites/components/FavoriteProductCard";
 
@@ -11,13 +12,13 @@ export default function FavoritesPage() {
   if (error) return <Notice isError>{error}</Notice>;
 
   return (
-    <div className="space-y-5">
-      <h1 className="font-display text-[38px] leading-none font-bold sm:text-5xl">Улюблені</h1>
+    <div className="space-y-8">
+      <PageTitle>Улюблені</PageTitle>
 
       {products.length === 0 ? (
         <Notice>Поки що порожньо. Відкрийте товар і натисніть «В улюблені».</Notice>
       ) : (
-        <ul className="-mx-4 overflow-hidden bg-panel sm:mx-0 sm:rounded-[14px]">
+        <ul>
           {products.map((product) => (
             <FavoriteProductCard key={product.id} product={product} onRemove={removeItem} />
           ))}

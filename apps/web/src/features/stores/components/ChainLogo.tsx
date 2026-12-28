@@ -7,18 +7,17 @@ interface ChainLogoProps {
   name: string;
   /** sm: a list row, lg: a filter, a heading or the price board. */
   size?: "sm" | "lg";
-  className?: string;
 }
 
 /** Chain logo on a white plate. */
-export function ChainLogo({ chain, name, size = "sm", className }: ChainLogoProps) {
+export function ChainLogo({ chain, name, size = "sm" }: ChainLogoProps) {
   const logoUrl = getChainLogoUrl(chain);
 
   return (
     <span
       className={cn(
         "grid shrink-0 place-items-center overflow-hidden bg-white text-sm font-medium text-board",
-        className ?? (size === "lg" ? "h-11 w-26 rounded-lg p-1.5" : "h-8 w-16 rounded p-1"),
+        size === "lg" ? "h-11 w-26 rounded-lg p-1.5" : "h-8 w-16 rounded p-1",
       )}
     >
       {logoUrl ? (
