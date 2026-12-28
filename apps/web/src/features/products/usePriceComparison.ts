@@ -60,12 +60,14 @@ export function usePriceComparison(
     let isMounted = true;
     setIsLoading(true);
 
-    getPriceComparison(productId)
-      .then((data) => {
+    const load = () =>
+      getPriceComparison(productId).then((data) => {
         if (!isMounted) return;
         setProduct(data.product);
         setPrices(data.priceComparison);
-      })
+      });
+
+    load()
       .catch(() => {
         if (isMounted) {
           setError("Не вдалося завантажити ціни на цей товар.");
@@ -109,6 +111,8 @@ export function usePriceComparison(
           }
         }, 3000);
       },
+      // The prices on screen are still the best known ones if this fails.
+      () => void load().catch(() => undefined),
     );
 
     return () => {
