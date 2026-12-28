@@ -3,6 +3,7 @@ import { fixHomoglyphs } from './title-compat';
 
 const WEIGHT_UNIT_TO_GRAMS: Record<string, number> = {
   кг: 1000,
+  гр: 1,
   г: 1,
   л: 1000,
   мл: 1,
@@ -16,7 +17,7 @@ export interface NormalizedProduct {
 }
 
 function extractWeight(text: string): { value: number; unit: string } | null {
-  const match = text.match(/(\d+[.,]?\d*)\s*(кг|г|л|мл)(?![а-яіїєґa-zA-Z])/iu);
+  const match = text.match(/(\d+[.,]?\d*)\s*(кг|гр|г|л|мл)(?![а-яіїєґa-zA-Z])/iu);
   if (!match) return null;
 
   const value = parseFloat(match[1].replace(',', '.'));
