@@ -75,11 +75,12 @@ export function useCart(): UseCartResult {
         if (waiting.current > 0) return;
         isOutOfSync.current = false;
         setItems(saved);
+        setCartCount(saved.length);
       })
       // What is saved is unknown now, so do not go on showing a guess.
       .catch(() => setError("Не вдалося завантажити кошик. Оновіть сторінку."));
     return queue.current;
-  }, []);
+  }, [setCartCount]);
 
   const updateQuantity = useCallback(
     (cartItemId: string, quantity: number) => {
@@ -107,7 +108,9 @@ export function useCart(): UseCartResult {
   const removeItem = useCallback(
     (cartItemId: string) =>
       enqueue(cartItemId, async () => {
-        await removeItemRequest(cartItemId);
+        const wasRemoved = await removeItemRequest(cartItemId);
+        // If the page is closed by now, the effect that sets the number does not run.
+        if (wasRemoved) useCartCountStore.setState(({ count }) => ({ count: count && count - 1 }));
         setItems((prev) => prev.filter((item) => item.id !== cartItemId));
       }),
     [enqueue],
