@@ -58,8 +58,10 @@ export function useStoreDiscounts(
   // Pages loaded so far; a new filter starts again from page 1.
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
-  const [items, setItems] = useState<Price[]>([]);
-  const [total, setTotal] = useState(0);
+  const [{ items, total }, setList] = useState<{ items: Price[]; total: number }>({
+    items: [],
+    total: 0,
+  });
 
   // Loading = the response for the current request has not arrived yet.
   const requestKey = `${storeId}|${filterKey}|${page}`;
@@ -67,7 +69,7 @@ export function useStoreDiscounts(
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const isLoading = loadedKey !== requestKey && failedKey !== requestKey;
   const error =
-    failedKey === requestKey ? "Не вдалося завантажити акції цієї мережі." : null;
+    failedKey === requestKey ? "Не вдалося завантажити акції цієї мережі. Оновіть сторінку." : null;
 
   useEffect(() => {
     let isMounted = true;
@@ -75,13 +77,18 @@ export function useStoreDiscounts(
     getStoreDiscounts(storeId, page, PAGE_SIZE, JSON.parse(filterKey))
       .then((discountPage) => {
         if (!isMounted) return;
-        setItems((prev) => {
-          if (page === 1) return discountPage.items;
-          // A live insert may already have brought an item onto the list.
-          const seen = new Set(prev.map((item) => item.id));
-          return [...prev, ...discountPage.items.filter((item) => !seen.has(item.id))];
+        setList((prev) => {
+          if (page === 1) return discountPage;
+          // A live insert may already have brought a product onto the list.
+          const seen = new Set(prev.items.map((item) => item.product.id));
+          return {
+            items: [
+              ...prev.items,
+              ...discountPage.items.filter((item) => !seen.has(item.product.id)),
+            ],
+            total: discountPage.total,
+          };
         });
-        setTotal(discountPage.total);
         setLoadedKey(requestKey);
       })
       .catch(() => {
@@ -102,19 +109,19 @@ export function useStoreDiscounts(
       (data) => {
         const newDiscount = data.storeDiscountAdded;
         if (!newDiscount) return;
-        setItems((prev) => {
-          const index = prev.findIndex((item) => item.id === newDiscount.id);
-          if (index < 0) return [newDiscount, ...prev];
-          const next = [...prev];
-          next[index] = newDiscount;
-          return next;
+        setList((prev) => {
+          // By product: every price change is a new row with its own id.
+          const index = prev.items.findIndex((item) => item.product.id === newDiscount.product.id);
+          if (index < 0) return { items: [newDiscount, ...prev.items], total: prev.total + 1 };
+          return { ...prev, items: prev.items.map((item, i) => (i === index ? newDiscount : item)) };
         });
-        setTotal((prev) => prev + 1);
       },
     );
   }, [storeId, isFiltered]);
 
-  const hasMore = items.length < total;
+  // By pages, not items: a row that moved between pages would never be counted.
+  // After an error the list stops, or it would ask again and again.
+  const hasMore = !error && page * PAGE_SIZE < total;
   const loadMore = useCallback(() => {
     if (!isLoading && hasMore) setPageState({ key: filterKey, page: page + 1 });
   }, [isLoading, hasMore, filterKey, page]);
