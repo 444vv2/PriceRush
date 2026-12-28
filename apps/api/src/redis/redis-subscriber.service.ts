@@ -23,51 +23,53 @@ export class RedisSubscriberService implements OnModuleInit, OnModuleDestroy {
     @Inject(PUB_SUB) private readonly pubSub: PubSub,
   ) {}
 
-  async onModuleInit(): Promise<void> {
-    try {
-      await this.redisSub.subscribe(REDIS_CHANNELS.PRICE_UPDATES);
-      this.logger.log(
-        `Subscribed to Redis channel: ${REDIS_CHANNELS.PRICE_UPDATES}`,
-      );
+  onModuleInit(): void {
+    this.redisSub.on('message', async (channel, message) => {
+      if (channel === REDIS_CHANNELS.PRICE_UPDATES) {
+        try {
+          const payload = JSON.parse(message) as PriceUpdatePubSubPayload;
+          this.logger.log(
+            `Received price update for product ${payload.productId} in store ${payload.storeId}: ${payload.price}`,
+          );
 
-      this.redisSub.on('message', async (channel, message) => {
-        if (channel === REDIS_CHANNELS.PRICE_UPDATES) {
-          try {
-            const payload = JSON.parse(message) as PriceUpdatePubSubPayload;
-            this.logger.log(
-              `Received price update for product ${payload.productId} in store ${payload.storeId}: ${payload.price}`,
+          const cacheKey = `cache:top-discounts:${payload.storeId}`;
+          await this.redisClient.del(cacheKey).catch((err) => {
+            this.logger.warn(
+              `Failed to invalidate cache ${cacheKey}: ${err.message}`,
             );
+          });
 
-            const cacheKey = `cache:top-discounts:${payload.storeId}`;
-            await this.redisClient.del(cacheKey).catch((err) => {
-              this.logger.warn(
-                `Failed to invalidate cache ${cacheKey}: ${err.message}`,
-              );
+          this.pubSub.publish('priceUpdated', {
+            priceUpdated: payload,
+          });
+
+          if (payload.isPromo) {
+            this.pubSub.publish('storeDiscountAdded', {
+              storeDiscountAdded: payload,
             });
-
-            this.pubSub.publish('priceUpdated', {
-              priceUpdated: payload,
-            });
-
-            if (payload.isPromo) {
-              this.pubSub.publish('storeDiscountAdded', {
-                storeDiscountAdded: payload,
-              });
-            }
-          } catch (err) {
-            this.logger.error(
-              'Error handling Redis price update message:',
-              err,
-            );
           }
+        } catch (err) {
+          this.logger.error(
+            'Error handling Redis price update message:',
+            err,
+          );
         }
-      });
-    } catch (err) {
-      this.logger.error(
-        `Failed to subscribe to Redis channel: ${REDIS_CHANNELS.PRICE_UPDATES}`,
-        err,
-      );
-    }
+      }
+    });
+
+    // Not awaited: without Redis it would keep the api from starting. ioredis
+    // subscribes once it connects.
+    this.redisSub.subscribe(REDIS_CHANNELS.PRICE_UPDATES).then(
+      () =>
+        this.logger.log(
+          `Subscribed to Redis channel: ${REDIS_CHANNELS.PRICE_UPDATES}`,
+        ),
+      (err) =>
+        this.logger.error(
+          `Failed to subscribe to Redis channel: ${REDIS_CHANNELS.PRICE_UPDATES}`,
+          err,
+        ),
+    );
   }
 
   async onModuleDestroy(): Promise<void> {

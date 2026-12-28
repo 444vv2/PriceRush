@@ -12,6 +12,10 @@ const redisUrl =
 
 export const redisPublisher = new Redis(redisUrl, {
   maxRetriesPerRequest: null,
+  // A live update is worth nothing later, so fail at once instead of waiting
+  // for Redis: waiting would stop the whole normalizer.
+  enableOfflineQueue: false,
+  commandTimeout: 1000,
   retryStrategy(times) {
     return Math.min(times * 200, 2000);
   },
