@@ -144,6 +144,10 @@ export class AuthService {
   }
 
   async validatePasswordLogin(email: string, password: string) {
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      throw new UnauthorizedException(INVALID_LOGIN);
+    }
+
     // Several rows only for accounts made before emails were lower-cased
     // ("Ann@x.com" and "ann@x.com"); the password tells which one is meant.
     const candidates = await this.db

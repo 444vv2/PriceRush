@@ -59,6 +59,16 @@ describe('AuthService', () => {
       await expect(service.validatePasswordLogin('ann@x.com', password)).resolves.toMatchObject({ id });
     });
 
+    it.each([
+      [undefined, undefined],
+      ['ann@x.com', undefined],
+      [{}, 'password-a'],
+    ])('refuses a malformed body: %p, %p', async (email, password) => {
+      await expect(service.validatePasswordLogin(email as never, password as never)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
     it('refuses a password no row has', async () => {
       await expect(service.validatePasswordLogin('ann@x.com', 'password-c')).rejects.toBeInstanceOf(
         UnauthorizedException,
