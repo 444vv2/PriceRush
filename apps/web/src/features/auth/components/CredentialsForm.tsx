@@ -15,7 +15,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
       {mode === 'register' && (
-        <FormField label="Ім'я" htmlFor="name" error={errors.name}>
+        <FormField label="Ім’я" htmlFor="name" error={errors.name}>
           <Input
             id="name"
             value={values.name}

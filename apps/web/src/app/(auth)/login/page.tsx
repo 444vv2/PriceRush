@@ -2,7 +2,6 @@ import Link from "next/link";
 import { AuthCard } from "@/features/auth/components/AuthCard";
 import { CredentialsForm } from "@/features/auth/components/CredentialsForm";
 import { OAuthButtons } from "@/features/auth/components/OAuthButtons";
-import { Divider } from "@/components/ui/Divider";
 
 const ERRORS: Record<string, string> = {
   account_exists:
@@ -20,13 +19,13 @@ export default async function LoginPage({
   return (
     <AuthCard
       title="Вхід"
-      subtitle="Увійдіть, щоб зберігати кошик і стежити за знижками."
+      subtitle="Увійдіть, щоб зберігати кошик і стежити за знижками"
       footer={
         <>
           Ще немає акаунта?{" "}
           <Link
             href="/register"
-            className="font-medium text-accent hover:text-accent"
+            className="text-ink underline underline-offset-4 hover:text-muted"
           >
             Зареєструватися
           </Link>
@@ -35,13 +34,11 @@ export default async function LoginPage({
     >
       <div className="flex flex-col gap-6">
         {error && ERRORS[error] && (
-          <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+          <p role="alert" className="rounded-lg bg-danger/10 px-4 py-3 text-danger">
             {ERRORS[error]}
           </p>
         )}
         <CredentialsForm mode="login" />
-
-        <Divider />
         <OAuthButtons />
       </div>
     </AuthCard>

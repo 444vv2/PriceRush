@@ -14,7 +14,7 @@ export function OAuthButtons() {
   const { startOAuth, pendingProvider } = useOAuthRedirect();
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       {OAUTH_PROVIDERS.map(({ id, label }) => {
         const Icon = ICONS[id];
         return (
@@ -26,7 +26,7 @@ export function OAuthButtons() {
             isLoading={pendingProvider === id}
             onClick={() => startOAuth(id)}
           >
-            <Icon className="h-4 w-4" />
+            <Icon aria-hidden="true" className="h-5 w-5" />
             Продовжити з {label}
           </Button>
         );
