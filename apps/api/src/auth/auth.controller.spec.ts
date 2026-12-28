@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
 import { oauthStateOptions } from './oauth-state';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -58,6 +59,12 @@ describe('AuthController', () => {
       const { res } = await callback({}, startSignIn().cookies);
       expect(res.cookie).not.toHaveBeenCalled();
     });
+  });
+
+  it('refuses a login and a registration without a body', async () => {
+    const controller = new AuthController(new AuthService({} as never, {} as never));
+    await expect(controller.login(undefined, {} as never)).rejects.toMatchObject({ status: 401 });
+    await expect(controller.register(undefined, {} as never)).rejects.toMatchObject({ status: 400 });
   });
 
   describe('uploadAvatar', () => {

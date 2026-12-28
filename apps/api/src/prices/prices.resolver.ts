@@ -49,9 +49,9 @@ export class PricesResolver {
     @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
     @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
     @Args('filter', { type: () => StoreDiscountsFilter, nullable: true })
-    filter?: StoreDiscountsFilter,
+    filter?: StoreDiscountsFilter | null,
   ) {
-    return this.pricesService.findDiscountsByStore(storeId, page, limit, filter);
+    return this.pricesService.findDiscountsByStore(storeId, page, limit, filter ?? undefined);
   }
 
   @Query(() => StoreFacets, { name: 'storeFacets' })

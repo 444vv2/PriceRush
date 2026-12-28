@@ -50,6 +50,9 @@ interface LoginBody {
   password: string;
 }
 
+/** A request without a body: the service refuses the missing fields. */
+const NO_BODY = {} as RegisterBody;
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -78,7 +81,7 @@ export class AuthController {
 
   @Post('register')
   async register(
-    @Body() body: RegisterBody,
+    @Body() body: RegisterBody = NO_BODY,
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = await this.authService.registerWithPassword(
@@ -91,7 +94,7 @@ export class AuthController {
 
   @Post('login')
   async login(
-    @Body() body: LoginBody,
+    @Body() body: LoginBody = NO_BODY,
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = await this.authService.validatePasswordLogin(
