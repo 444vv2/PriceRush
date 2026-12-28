@@ -11,7 +11,7 @@ interface ProductPhotoProps {
 export function ProductPhoto({ imageUrl, size, className }: ProductPhotoProps) {
   return (
     <span
-      className={cn("grid shrink-0 place-items-center overflow-hidden rounded-[10px] bg-white", className)}
+      className={cn("grid shrink-0 place-items-center overflow-hidden rounded-lg bg-white", className)}
       style={{ width: size, height: size, padding: size * 0.06 }}
     >
       {imageUrl && (
