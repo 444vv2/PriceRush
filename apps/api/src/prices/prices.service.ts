@@ -25,13 +25,18 @@ import {
 import { isCurrentOffer, UNDATED_OFFER_DAYS } from './is-current-offer';
 import { productSelect } from '../products/products.service';
 
+const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
+const DISCOUNTS_CACHE_SECONDS = 15 * 60;
+const CALENDAR_CACHE_SECONDS = 5 * 60;
 const ENDING_SOON_DAYS = 3;
 
 /** The promo price itself: for some offers it takes several pieces to get it. */
 const promoPrice = sql`coalesce(${prices.bulkPrice}, ${prices.price})`;
 // discount_percent is not stored for older rows, so rank by the actual prices.
 const discount = sql`(1 - ${promoPrice} / nullif(coalesce(${prices.oldPrice}, ${prices.price}), 0))`;
+
+const todayInKyiv = sql`(now() at time zone 'Europe/Kyiv')::date`;
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -64,8 +69,9 @@ export class PricesService {
       .orderBy(prices.storeId, desc(prices.collectedAt));
 
     const rows = await this.db
-      .select({ price: prices, store: stores })
+      .select({ price: prices, store: stores, product: productSelect })
       .from(prices)
+      .innerJoin(products, eq(prices.productId, products.id))
       .innerJoin(stores, eq(prices.storeId, stores.id))
       .where(inArray(prices.id, latestIds))
       .orderBy(prices.price);
@@ -73,7 +79,7 @@ export class PricesService {
     // After a promo ends the real price is unknown until the next collection.
     return rows
       .filter((r) => !r.price.isPromo || isCurrentOffer(r.price))
-      .map((r) => ({ ...r.price, store: r.store }));
+      .map((r) => ({ ...r.price, store: r.store, product: r.product }));
   }
 
   async findLowestPrice(productId: string) {
@@ -96,38 +102,65 @@ export class PricesService {
       inArray(prices.id, this.latestIds(storeId)),
       eq(prices.isPromo, true),
       sql`case when ${prices.validUntil} is not null
-        then ${prices.validUntil} >= (now() at time zone 'Europe/Kyiv')::date
+        then ${prices.validUntil} >= ${todayInKyiv}
         else coalesce(${prices.lastSeenAt}, ${prices.collectedAt}) >
           (now() at time zone 'utc') - make_interval(days => ${UNDATED_OFFER_DAYS}::int)
         end`,
     );
   }
 
+  /** Dates come back from the cache as strings. */
+  private async cached<T>(
+    key: string,
+    seconds: number,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      const hit = await this.redis.get(key);
+      if (hit) return JSON.parse(hit) as T;
+    } catch (err) {
+      this.logger.warn(`Redis get cache error: ${err}`);
+    }
+    const value = await load();
+    try {
+      await this.redis.set(key, JSON.stringify(value), 'EX', seconds);
+    } catch (err) {
+      this.logger.warn(`Redis set cache error: ${err}`);
+    }
+    return value;
+  }
+
   async findDiscountsByStore(
     storeId: string,
     page = 1,
-    limit = 20,
+    limit = DEFAULT_PAGE_SIZE,
     filter: StoreDiscountsFilter = {},
   ) {
+    const load = () => this.loadDiscounts(storeId, page, limit, filter);
     // Only the default first page is cached; filtered queries vary too much.
-    const cacheable = page === 1 && isDefaultFilter(filter);
-    const cacheKey = `cache:top-discounts:${storeId}`;
-    if (cacheable) {
-      try {
-        const cached = await this.redis.get(cacheKey);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          parsed.items = parsed.items.map((item: any) => ({
-            ...item,
-            collectedAt: new Date(item.collectedAt),
-          }));
-          return parsed;
-        }
-      } catch (err) {
-        this.logger.warn(`Redis get cache error: ${err}`);
-      }
+    if (page !== 1 || limit !== DEFAULT_PAGE_SIZE || !isDefaultFilter(filter)) {
+      return load();
     }
+    const { items, total } = await this.cached(
+      `cache:top-discounts:${storeId}`,
+      DISCOUNTS_CACHE_SECONDS,
+      load,
+    );
+    return {
+      items: items.map((item) => ({
+        ...item,
+        collectedAt: new Date(item.collectedAt),
+      })),
+      total,
+    };
+  }
 
+  private async loadDiscounts(
+    storeId: string,
+    page: number,
+    limit: number,
+    filter: StoreDiscountsFilter,
+  ) {
     const conditions: (SQL | undefined)[] = [this.currentPromos(storeId)];
 
     const words = (filter.search ?? '').trim().split(/\s+/).filter(Boolean);
@@ -147,7 +180,7 @@ export class PricesService {
     }
     if (filter.endingSoon) {
       conditions.push(
-        sql`${prices.validUntil} between current_date and current_date + ${ENDING_SOON_DAYS}::int`,
+        sql`${prices.validUntil} between ${todayInKyiv} and ${todayInKyiv} + ${ENDING_SOON_DAYS}::int`,
       );
     }
     const where = and(...conditions);
@@ -161,15 +194,20 @@ export class PricesService {
 
     const safeLimit = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE);
     const rows = await this.db
-      .select({ price: prices, product: productSelect })
+      .select({ price: prices, product: productSelect, store: stores })
       .from(prices)
       .innerJoin(products, eq(prices.productId, products.id))
+      .innerJoin(stores, eq(prices.storeId, stores.id))
       .where(where)
       .orderBy(...orderBy, asc(prices.id))
       .limit(safeLimit)
       .offset((Math.max(page, 1) - 1) * safeLimit);
 
-    const items = rows.map((r) => ({ ...r.price, product: r.product }));
+    const items = rows.map((r) => ({
+      ...r.price,
+      product: r.product,
+      store: r.store,
+    }));
 
     const [{ count }] = await this.db
       .select({ count: sql<number>`count(*)::int` })
@@ -177,31 +215,24 @@ export class PricesService {
       .innerJoin(products, eq(prices.productId, products.id))
       .where(where);
 
-    const result = { items, total: count };
-
-    if (cacheable) {
-      try {
-        await this.redis.set(cacheKey, JSON.stringify(result), 'EX', 900);
-      } catch (err) {
-        this.logger.warn(`Redis set cache error: ${err}`);
-      }
-    }
-
-    return result;
+    return { items, total: count };
   }
 
   /** Current promos counted by store and by the day they end. */
   findPromoCalendar() {
-    return this.db
-      .select({
-        storeId: prices.storeId,
-        date: prices.validUntil,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(prices)
-      .where(this.currentPromos())
-      .groupBy(prices.storeId, prices.validUntil)
-      .orderBy(asc(prices.validUntil));
+    // Read by every guest on the login page and counted over all prices.
+    return this.cached('cache:promo-calendar', CALENDAR_CACHE_SECONDS, async () =>
+      this.db
+        .select({
+          storeId: prices.storeId,
+          date: prices.validUntil,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(prices)
+        .where(this.currentPromos())
+        .groupBy(prices.storeId, prices.validUntil)
+        .orderBy(asc(prices.validUntil)),
+    );
   }
 
   /** Promos whose last day is `date`, the biggest discount first. */
