@@ -1,3 +1,5 @@
+// First: cookie options read NODE_ENV as soon as their files are imported.
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import cookieParser from 'cookie-parser';
