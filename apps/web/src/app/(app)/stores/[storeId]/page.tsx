@@ -35,14 +35,26 @@ function StoreDiscounts() {
 
   // Below lg the side filters open as a full-screen panel.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanel = useRef<HTMLElement>(null);
+  const closeFilters = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!filtersOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFiltersOpen(false);
+    // Keeps Tab inside the panel. From lg up the close button is hidden and cannot
+    // take focus, so there this does nothing.
+    const onFocusIn = (e: FocusEvent) => {
+      if (!filterPanel.current?.contains(e.target as Node)) closeFilters.current?.focus();
+    };
+    const opener = document.activeElement as HTMLElement | null;
+    closeFilters.current?.focus();
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocusIn);
     // Only below lg: turning a tablet may make the panel a column of the page.
     document.body.classList.add("max-lg:overflow-hidden");
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocusIn);
+      opener?.focus();
       document.body.classList.remove("max-lg:overflow-hidden");
     };
   }, [filtersOpen]);
@@ -69,6 +81,7 @@ function StoreDiscounts() {
 
       <div className="grid gap-10 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside
+          ref={filterPanel}
           role={filtersOpen ? "dialog" : undefined}
           aria-modal={filtersOpen || undefined}
           aria-label="Фільтри"
@@ -82,6 +95,7 @@ function StoreDiscounts() {
           <div className="flex items-center justify-between border-b border-line px-4 py-3 lg:hidden">
             <h2 className="font-display text-xl font-semibold">Фільтри</h2>
             <button
+              ref={closeFilters}
               type="button"
               onClick={() => setFiltersOpen(false)}
               aria-label="Закрити фільтри"
