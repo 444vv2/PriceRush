@@ -36,6 +36,7 @@ jest.mock('./redis/publisher', () => ({ publishPriceUpdate: jest.fn() }));
 
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { processRawPrice } from './process-raw-price';
+import { publishPriceEvent } from './kafka/producer';
 import { publishPriceUpdate } from './redis/publisher';
 
 const MSG: RawPriceMessage = {
@@ -78,6 +79,10 @@ describe('processRawPrice, unchanged price', () => {
     await processRawPrice({ ...MSG, oldPrice: '75.00' });
     expect(set).toHaveBeenCalledWith(
       expect.objectContaining({ oldPrice: null, isPromo: false }),
+    );
+    // Otherwise the bot would compare a bulk price with it and see no discount.
+    expect(publishPriceEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ oldPrice: undefined }),
     );
   });
 });

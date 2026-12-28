@@ -92,7 +92,7 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
       productId,
       storeId,
       price: msg.price,
-      oldPrice: msg.oldPrice,
+      oldPrice: offerFields(msg).oldPrice ?? undefined,
       bulkPrice: msg.bulkPrice,
       bulkMinQuantity: msg.bulkMinQuantity,
       changeType,
