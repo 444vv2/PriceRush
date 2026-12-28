@@ -14,7 +14,7 @@ export function FormField({ label, htmlFor, error, children }: FormFieldProps) {
         {label}
       </label>
       {children}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );
 }
