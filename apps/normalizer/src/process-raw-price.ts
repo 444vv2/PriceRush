@@ -68,6 +68,7 @@ export async function processRawPrice(msg: RawPriceMessage): Promise<void> {
       bulkMinQuantity: msg.bulkMinQuantity,
       changeType,
       validUntil: msg.validUntil,
+      seenAt: msg.scrapedAt,
     });
 
   if (!diff) {

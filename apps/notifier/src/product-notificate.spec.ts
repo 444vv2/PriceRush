@@ -134,6 +134,31 @@ describe('ProductNotificationService', () => {
     expect(saved).toEqual([expect.objectContaining({ price: '71.90' })]);
   });
 
+  it('stays silent about a promo that ended before the event was read', async () => {
+    const { select, bot, service } = setup(
+      [alert('111')],
+      [{ name: 'Сир' }],
+      [{ name: 'АТБ' }],
+    );
+
+    await service.notifyOffer({ ...EVENT, validUntil: '2020-01-01' });
+    expect(select).not.toHaveBeenCalled();
+    expect(bot.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('stays silent about a price collected days ago', async () => {
+    const seenAt = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString();
+    const { select, bot, service } = setup(
+      [alert('111')],
+      [{ name: 'Сир' }],
+      [{ name: 'Сільпо' }],
+    );
+
+    await service.notifyOffer({ ...EVENT, seenAt });
+    expect(select).not.toHaveBeenCalled();
+    expect(bot.sendMessage).not.toHaveBeenCalled();
+  });
+
   it('stays silent about an offer already sent, keeping the lowest price', async () => {
     const { saved, bot, service } = setup([alert('111', '30.00')]);
 

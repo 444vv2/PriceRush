@@ -1,8 +1,22 @@
-const FORGET_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FORGET_AFTER_MS = 3 * DAY_MS;
 
 /** The price is below the regular one the store itself states. */
 export function isDiscounted(price: string, oldPrice?: string | null): boolean {
   return oldPrice != null && Number(oldPrice) > Number(price);
+}
+
+/** The last day of the promo has passed in Kyiv. */
+export function isOver(validUntil?: string | null, now = new Date()): boolean {
+  if (!validUntil) return false;
+  // sv-SE formats a date as YYYY-MM-DD, the same way validUntil is stored.
+  const today = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' });
+  return validUntil < today;
+}
+
+/** Collected over a day ago: two newer collections should have come since. */
+export function isOutdated(seenAt?: string, now = new Date()): boolean {
+  return seenAt !== undefined && now.getTime() - Date.parse(seenAt) > DAY_MS;
 }
 
 /**

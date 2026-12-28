@@ -1,4 +1,4 @@
-import { isDiscounted, isNewOffer } from './offer-rules';
+import { isDiscounted, isNewOffer, isOutdated, isOver } from './offer-rules';
 
 const now = new Date('2026-12-23T12:00:00Z');
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 60 * 60 * 1000);
@@ -12,6 +12,30 @@ describe('isDiscounted', () => {
     ['50', '40', false],
   ])('price %p, regular %p -> %p', (price, oldPrice, expected) => {
     expect(isDiscounted(price, oldPrice)).toBe(expected);
+  });
+});
+
+describe('isOver', () => {
+  // Already 24 December in Kyiv, still the 23rd in UTC.
+  const lateEvening = new Date('2026-12-23T22:30:00Z');
+
+  it.each([
+    ['2026-12-23', true],
+    ['2026-12-24', false],
+    ['2027-01-01', false],
+    [undefined, false],
+  ])('last day %p -> %p', (validUntil, expected) => {
+    expect(isOver(validUntil, lateEvening)).toBe(expected);
+  });
+});
+
+describe('isOutdated', () => {
+  it.each([
+    [hoursAgo(12).toISOString(), false],
+    [hoursAgo(25).toISOString(), true],
+    [undefined, false],
+  ])('seen at %p -> %p', (seenAt, expected) => {
+    expect(isOutdated(seenAt, now)).toBe(expected);
   });
 });
 

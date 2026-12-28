@@ -37,4 +37,6 @@ export interface PriceEventMessage {
   changeType: PriceChangeType;
   /** Last day of the promo, YYYY-MM-DD, when known. */
   validUntil?: string;
+  /** When a collection last saw the offer, ISO. */
+  seenAt?: string;
 }
