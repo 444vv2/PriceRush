@@ -11,6 +11,7 @@ export function usePromosEndingOn(date: string, storeIds: string[], pageSize: nu
   const [total, setTotal] = useState(0);
   const [loadedPage, setLoadedPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const storeIdsKey = storeIds.join(",");
 
   useEffect(() => {
@@ -27,18 +28,23 @@ export function usePromosEndingOn(date: string, storeIds: string[], pageSize: nu
         setLoadedPage(page);
       })
       .catch(() => {
-        if (isMounted) setError("Не вдалося завантажити товари. Оновіть сторінку.");
+        if (isMounted) setError("Не вдалося завантажити товари.");
       });
     return () => {
       isMounted = false;
     };
-  }, [date, storeIdsKey, page, pageSize]);
+  }, [date, storeIdsKey, page, pageSize, attempt]);
 
   return {
     items,
     error,
     isLoading: loadedPage < page && !error,
     hasMore: loadedPage * pageSize < total,
-    loadMore: () => setPage(loadedPage + 1),
+    /** The next page, or the failed one again: then only `attempt` changes. */
+    loadMore: () => {
+      setError(null);
+      setPage(loadedPage + 1);
+      setAttempt((n) => n + 1);
+    },
   };
 }
