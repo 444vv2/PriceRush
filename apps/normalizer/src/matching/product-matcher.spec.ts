@@ -173,9 +173,14 @@ describe('upsertProduct', () => {
   });
 
   /** What upsertProduct writes to an existing product, with SQL as text. */
-  async function writtenFor(msg: Partial<RawPriceMessage>) {
+  async function writtenFor(
+    msg: Partial<RawPriceMessage>,
+    productWithoutBarcode: { canonicalName: string }[] = [],
+  ) {
     mockedFindByAlias.mockResolvedValue('existing-id');
-    mockSelect.mockReturnValue(makeChain([]));
+    mockSelect
+      .mockReturnValueOnce(makeChain([]))
+      .mockReturnValue(makeChain(productWithoutBarcode));
     mockInsert.mockReturnValue({
       values: () => ({ onConflictDoNothing: () => Promise.resolve() }),
     });
@@ -207,9 +212,23 @@ describe('upsertProduct', () => {
     expect(written.type).toMatch(/^case when "products"."category" ~ /);
   });
 
+  it('keeps a stated trademark when a zakaz.ua chain sends none', async () => {
+    const written = await writtenFor({ category: 'sauces-metro' });
+    expect(written.brand).toMatch(/^case when "products"."category" ~ /);
+  });
+
   it('adds a barcode to a product that has none', async () => {
-    const written = await writtenFor({ barcode: '5449000000996' });
+    const written = await writtenFor({ barcode: '5449000000996' }, [
+      { canonicalName: 'Соус Торчин 350 г' },
+    ]);
     expect(written.barcode).toMatch(/^coalesce\("products"."barcode", /);
+  });
+
+  it('does not give a barcode to another item an old alias leads to', async () => {
+    const written = await writtenFor({ barcode: '5449000000996' }, [
+      { canonicalName: 'Кетчуп Чумак 500г' },
+    ]);
+    expect(written).not.toHaveProperty('barcode');
   });
 
   it('creates a new product when nothing matches', async () => {

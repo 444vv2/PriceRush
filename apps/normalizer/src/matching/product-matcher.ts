@@ -101,6 +101,21 @@ const unlessZakaz = (column: Column, guess: string) =>
 const barcodeIfFree = (barcode: string) =>
   sql`coalesce(${products.barcode}, (select ${barcode}::text where not exists (select 1 from products taken where taken.barcode = ${barcode})))`;
 
+/**
+ * The product has no barcode and is the item the title names. An alias saved by
+ * older rules may lead to another item, and a wrong barcode would bind them for good.
+ */
+async function lacksBarcodeOf(
+  productId: string,
+  rawName: string,
+): Promise<boolean> {
+  const [product] = await db
+    .select({ canonicalName: products.canonicalName })
+    .from(products)
+    .where(and(eq(products.id, productId), isNull(products.barcode)));
+  return product !== undefined && titlesCompatible(rawName, product.canonicalName);
+}
+
 export interface UpsertResult {
   productId: string;
   wasCreated: boolean;
@@ -125,9 +140,12 @@ export async function upsertProduct(
     const metadata = {
       ...(msg.category ? { category: value(products.category, msg.category) } : {}),
       ...(msg.imageUrl ? { imageUrl: msg.imageUrl } : {}),
-      ...(brand ? { brand: msg.brand ?? value(products.brand, brand) } : {}),
+      // A zakaz.ua message may lack the trademark: then its brand is a guess too.
+      ...(brand ? { brand: msg.brand ?? unlessZakaz(products.brand, brand) } : {}),
       ...(type !== 'other' ? { type: value(products.type, type) } : {}),
-      ...(msg.barcode ? { barcode: barcodeIfFree(msg.barcode) } : {}),
+      ...(msg.barcode && (await lacksBarcodeOf(existingId, msg.rawName))
+        ? { barcode: barcodeIfFree(msg.barcode) }
+        : {}),
     };
 
     if (Object.keys(metadata).length > 0) {
