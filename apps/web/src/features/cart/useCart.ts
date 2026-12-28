@@ -73,7 +73,8 @@ export function useCart(): UseCartResult {
         isOutOfSync.current = false;
         setItems(saved);
       })
-      .catch(() => {});
+      // What is saved is unknown now, so do not go on showing a guess.
+      .catch(() => setError("Не вдалося завантажити кошик. Оновіть сторінку."));
     return queue.current;
   }, []);
 
@@ -93,15 +94,9 @@ export function useCart(): UseCartResult {
   const replaceProduct = useCallback(
     (cartItemId: string, productId: string) =>
       enqueue(async () => {
-        const updated = await replaceProductRequest(cartItemId, productId);
-        // A click on the joined line may be waiting with the quantity from before.
+        await replaceProductRequest(cartItemId, productId);
+        // Two lines may have become one, so the cart is read again.
         isOutOfSync.current = true;
-        // The product may have been in the cart already: then its line is the one returned.
-        setItems((prev) =>
-          prev
-            .filter((item) => item.id !== updated.id || item.id === cartItemId)
-            .map((item) => (item.id === cartItemId ? updated : item)),
-        );
       }),
     [enqueue],
   );
