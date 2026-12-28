@@ -32,7 +32,7 @@ export function SearchResultsDropdown({
           <button
             key={product.id}
             type="button"
-            onMouseDown={() => onSelect(product.id)}
+            onClick={() => onSelect(product.id)}
             className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-line/50"
           >
             <ProductPhoto imageUrl={product.imageUrl} size={44} />
