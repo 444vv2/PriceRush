@@ -25,7 +25,8 @@ export function useCart(): UseCartResult {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [changeError, setChangeError] = useState<string | null>(null);
+  // The line whose last change was not saved.
+  const [failedItemId, setFailedItemId] = useState<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const waiting = useRef(0);
   const isOutOfSync = useRef(false);
@@ -55,14 +56,16 @@ export function useCart(): UseCartResult {
   }, [items.length, isLoading, error, setCartCount]);
 
   /** Sends changes one after another, so the last click is also the last one saved. */
-  const enqueue = useCallback((change: () => Promise<void>) => {
-    setChangeError(null);
+  const enqueue = useCallback((cartItemId: string, change: () => Promise<void>) => {
+    setFailedItemId(null);
     waiting.current++;
     queue.current = queue.current
       .then(change)
+      // A later change of the same line makes up for the one that failed.
+      .then(() => setFailedItemId((failed) => (failed === cartItemId ? null : failed)))
       .catch(() => {
         isOutOfSync.current = true;
-        setChangeError("Не вдалося зберегти зміну. Спробуйте ще раз.");
+        setFailedItemId(cartItemId);
       })
       .then(async () => {
         waiting.current--;
@@ -84,7 +87,7 @@ export function useCart(): UseCartResult {
       setItems((prev) =>
         prev.map((item) => (item.id === cartItemId ? { ...item, quantity } : item)),
       );
-      return enqueue(async () => {
+      return enqueue(cartItemId, async () => {
         await updateQuantityRequest(cartItemId, quantity);
       });
     },
@@ -93,7 +96,7 @@ export function useCart(): UseCartResult {
 
   const replaceProduct = useCallback(
     (cartItemId: string, productId: string) =>
-      enqueue(async () => {
+      enqueue(cartItemId, async () => {
         await replaceProductRequest(cartItemId, productId);
         // Two lines may have become one, so the cart is read again.
         isOutOfSync.current = true;
@@ -103,7 +106,7 @@ export function useCart(): UseCartResult {
 
   const removeItem = useCallback(
     (cartItemId: string) =>
-      enqueue(async () => {
+      enqueue(cartItemId, async () => {
         await removeItemRequest(cartItemId);
         setItems((prev) => prev.filter((item) => item.id !== cartItemId));
       }),
@@ -114,7 +117,7 @@ export function useCart(): UseCartResult {
     items,
     isLoading,
     error,
-    changeError,
+    changeError: failedItemId && "Не вдалося зберегти зміну. Спробуйте ще раз.",
     updateQuantity,
     replaceProduct,
     removeItem,
