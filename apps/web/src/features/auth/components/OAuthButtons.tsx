@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/Button";
 import { IconGoogle, IconGithub } from "@/components/ui/icons";
+import { returnPathFromUrl } from "@/lib/return-path";
 import { getOAuthUrl, OAUTH_PROVIDERS, type OAuthProviderId } from "../auth.config";
 
 const ICONS: Record<OAuthProviderId, typeof IconGoogle> = {
@@ -21,7 +22,7 @@ export function OAuthButtons() {
             variant="outline"
             className="w-full"
             // No spinner: the Back button would bring the page back with it still on.
-            onClick={() => window.location.assign(getOAuthUrl(id, "/dashboard"))}
+            onClick={() => window.location.assign(getOAuthUrl(id, returnPathFromUrl()))}
           >
             <Icon aria-hidden="true" className="h-5 w-5" />
             Продовжити з {label}

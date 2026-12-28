@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AuthCard } from "@/features/auth/components/AuthCard";
 import { CredentialsForm } from "@/features/auth/components/CredentialsForm";
 import { OAuthButtons } from "@/features/auth/components/OAuthButtons";
+import { withReturnTo } from "@/lib/return-path";
 
 const ERRORS: Record<string, string> = {
   account_exists:
@@ -13,9 +14,9 @@ const ERRORS: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; returnTo?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, returnTo } = await searchParams;
 
   return (
     <AuthCard
@@ -25,7 +26,7 @@ export default async function LoginPage({
         <>
           Ще немає акаунта?{" "}
           <Link
-            href="/register"
+            href={withReturnTo("/register", returnTo)}
             className="text-ink underline underline-offset-4 hover:text-muted"
           >
             Зареєструватися

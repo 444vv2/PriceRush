@@ -1,5 +1,6 @@
 import { useAuthStore } from "@/stores/auth-store";
 import { API_URL } from "./api-url";
+import { loginPath } from "./return-path";
 
 
 export class ApiError extends Error {
@@ -30,12 +31,12 @@ export async function refreshAccessToken(): Promise<string | null> {
 /**
  * The refresh token is gone too: forget the session and go to the login page.
  * Called only when a token was sent, so an anonymous request does not trigger
- * a redirect.
+ * a redirect. After signing in again the user is back on the same page.
  */
-export function endSession(): void {
+export function endSession(nextPage = loginPath()): void {
   useAuthStore.getState().clearAccessToken();
   if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-    window.location.replace("/login");
+    window.location.replace(nextPage);
   }
 }
 

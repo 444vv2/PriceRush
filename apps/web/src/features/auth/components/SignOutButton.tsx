@@ -19,7 +19,7 @@ export function SignOutButton() {
       return;
     }
     // Loads the page anew, so nothing of this account stays in memory.
-    endSession();
+    endSession("/login");
   };
 
   return (

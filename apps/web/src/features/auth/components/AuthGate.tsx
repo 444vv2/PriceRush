@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { refreshAccessToken } from "@/lib/api-client";
+import { loginPath } from "@/lib/return-path";
 import { useAuthStore } from "@/stores/auth-store";
 
 /** Renders the app only for a signed-in user; everyone else goes to /login. */
@@ -22,7 +23,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     // A new tab has no access token, but the refresh cookie may still be valid.
     refreshAccessToken()
       .then((token) => {
-        if (!token) router.replace("/login");
+        if (!token) router.replace(loginPath());
       })
       // The session may be fine, so do not ask for the password again.
       .catch(() => setHasFailed(true));

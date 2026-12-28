@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { returnPathFromUrl } from "@/lib/return-path";
 import {
   loginWithCredentials,
   registerWithCredentials,
@@ -53,7 +54,7 @@ export function useCredentialsAuth(mode: Mode) {
       } else {
         await loginWithCredentials(values);
       }
-      router.push("/dashboard");
+      router.push(returnPathFromUrl());
       router.refresh();
     } catch (error) {
       setFormError(

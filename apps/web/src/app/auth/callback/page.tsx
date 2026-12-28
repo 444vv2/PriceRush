@@ -3,14 +3,7 @@
 import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { refreshAccessToken } from "@/lib/api-client";
-
-// Same rule as the API: only same-site paths; "//host" or "/\host" leave the site,
-// and so does "/<tab>/host", because URL parsing drops tabs and newlines.
-function safeReturnPath(value: string | null): string {
-  if (!value || !value.startsWith("/")) return "/dashboard";
-  if (value.startsWith("//") || /[\\\t\r\n]/.test(value)) return "/dashboard";
-  return value;
-}
+import { safeReturnPath } from "@/lib/return-path";
 
 function CallbackHandler() {
   const router = useRouter();

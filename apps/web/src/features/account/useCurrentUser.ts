@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { getCurrentUser } from "./api";
 import { ApiError } from "@/lib/api-client";
 import type { CurrentUser } from "./types";
@@ -14,7 +13,6 @@ interface UseCurrentUserResult {
 }
 
 export function useCurrentUser(): UseCurrentUserResult {
-  const router = useRouter();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,15 +23,13 @@ export function useCurrentUser(): UseCurrentUserResult {
       setUser(data);
       setError(null);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace("/login");
-        return;
-      }
+      // The session is over: apiGet is already opening the login page.
+      if (err instanceof ApiError && err.status === 401) return;
       setError("Не вдалося завантажити профіль. Спробуйте пізніше.");
     } finally {
       setIsLoading(false);
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     fetchUser();
