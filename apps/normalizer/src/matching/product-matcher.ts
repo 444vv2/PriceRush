@@ -1,4 +1,4 @@
-import { eq, sql, and, or, isNull, type Column } from 'drizzle-orm';
+import { eq, sql, and, or, isNotNull, isNull, type Column } from 'drizzle-orm';
 import { products, productAliases } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './../db';
@@ -22,14 +22,29 @@ async function findByBarcode(
   return match?.id ?? null;
 }
 
+/** With a barcode only a product that has none fits: an equal one matched earlier. */
 async function findByNormalizedKey(
   normalizedKey: string,
+  barcode: string | undefined,
 ): Promise<string | null> {
   const [match] = await db
     .select({ id: products.id })
     .from(products)
-    .where(eq(products.normalizedKey, normalizedKey));
+    .where(
+      and(
+        eq(products.normalizedKey, normalizedKey),
+        barcode ? isNull(products.barcode) : undefined,
+      ),
+    );
   return match?.id ?? null;
+}
+
+async function hasBarcode(productId: string): Promise<boolean> {
+  const [match] = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(and(eq(products.id, productId), isNotNull(products.barcode)));
+  return match !== undefined;
 }
 
 const FUZZY_CANDIDATES = 10;
@@ -82,9 +97,10 @@ export async function findMatchingProductId(
   if (byBarcode) return byBarcode;
 
   const byAlias = await findProductIdByAlias(msg.rawName, msg.storeChain);
-  if (byAlias) return byAlias;
+  // An unknown barcode and a product with another one are two items.
+  if (byAlias && !(msg.barcode && (await hasBarcode(byAlias)))) return byAlias;
 
-  const byKey = await findByNormalizedKey(normalized.normalizedKey);
+  const byKey = await findByNormalizedKey(normalized.normalizedKey, msg.barcode);
   if (byKey) return byKey;
 
   return findByFuzzyName(msg, normalized);

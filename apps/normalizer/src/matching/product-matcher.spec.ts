@@ -91,6 +91,37 @@ describe('findMatchingProductId (cascade order)', () => {
     expect(mockSelect).toHaveBeenCalledTimes(1);
   });
 
+  it('does not give an item with an unknown barcode to a product with another one', async () => {
+    mockedFindByAlias.mockResolvedValue('alias-id');
+    const keyChain = makeChain([]);
+    mockSelect
+      .mockReturnValueOnce(makeChain([])) // barcode
+      .mockReturnValueOnce(makeChain([{ id: 'alias-id' }])) // the alias product has a barcode
+      .mockReturnValueOnce(keyChain)
+      .mockReturnValueOnce(makeChain([])); // fuzzy
+
+    const result = await findMatchingProductId(
+      { ...baseMsg, barcode: '5449000000996' },
+      baseNormalized,
+    );
+
+    expect(result).toBeNull();
+    const [[keyCondition]] = keyChain.where.mock.calls as [[SQL]];
+    expect(new PgDialect().sqlToQuery(keyCondition).sql).toContain('"barcode" is null');
+  });
+
+  it('keeps the alias when its product has no barcode yet', async () => {
+    mockedFindByAlias.mockResolvedValue('alias-id');
+    mockSelect.mockReturnValue(makeChain([]));
+
+    const result = await findMatchingProductId(
+      { ...baseMsg, barcode: '5449000000996' },
+      baseNormalized,
+    );
+
+    expect(result).toBe('alias-id');
+  });
+
   it('falls through to normalizedKey when no alias/barcode', async () => {
     mockedFindByAlias.mockResolvedValue(null);
     const keyChain = makeChain([{ id: 'key-id' }]);
@@ -179,7 +210,8 @@ describe('upsertProduct', () => {
   ) {
     mockedFindByAlias.mockResolvedValue('existing-id');
     mockSelect
-      .mockReturnValueOnce(makeChain([]))
+      .mockReturnValueOnce(makeChain([])) // barcode
+      .mockReturnValueOnce(makeChain([])) // the alias product has no barcode
       .mockReturnValue(makeChain(productWithoutBarcode));
     mockInsert.mockReturnValue({
       values: () => ({ onConflictDoNothing: () => Promise.resolve() }),
