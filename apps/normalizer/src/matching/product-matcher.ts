@@ -63,7 +63,11 @@ async function findByFuzzyName(
   const similarity = sql`similarity(lower(${products.canonicalName}), ${cleanedTitle})`;
 
   const candidates = await db
-    .select({ id: products.id, canonicalName: products.canonicalName })
+    .select({
+      id: products.id,
+      canonicalName: products.canonicalName,
+      brand: products.brand,
+    })
     .from(products)
     .where(
       and(
@@ -83,7 +87,7 @@ async function findByFuzzyName(
     .limit(FUZZY_CANDIDATES);
 
   const match = candidates.find((c) =>
-    titlesCompatible(cleanedTitle, c.canonicalName),
+    titlesCompatible(cleanedTitle, c.canonicalName, [msg.brand ?? brand, c.brand]),
   );
   return match?.id ?? null;
 }
@@ -124,12 +128,16 @@ const barcodeIfFree = (barcode: string) =>
 async function lacksBarcodeOf(
   productId: string,
   rawName: string,
+  brand: string | null,
 ): Promise<boolean> {
   const [product] = await db
-    .select({ canonicalName: products.canonicalName })
+    .select({ canonicalName: products.canonicalName, brand: products.brand })
     .from(products)
     .where(and(eq(products.id, productId), isNull(products.barcode)));
-  return product !== undefined && titlesCompatible(rawName, product.canonicalName);
+  return (
+    product !== undefined &&
+    titlesCompatible(rawName, product.canonicalName, [brand, product.brand])
+  );
 }
 
 export interface UpsertResult {
@@ -159,7 +167,7 @@ export async function upsertProduct(
       // A zakaz.ua message may lack the trademark: then its brand is a guess too.
       ...(brand ? { brand: msg.brand ?? unlessZakaz(products.brand, brand) } : {}),
       ...(type !== 'other' ? { type: value(products.type, type) } : {}),
-      ...(msg.barcode && (await lacksBarcodeOf(existingId, msg.rawName))
+      ...(msg.barcode && (await lacksBarcodeOf(existingId, msg.rawName, brand))
         ? { barcode: barcodeIfFree(msg.barcode) }
         : {}),
     };

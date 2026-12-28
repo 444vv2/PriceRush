@@ -155,8 +155,8 @@ describe('findMatchingProductId (cascade order)', () => {
     mockSelect.mockReturnValueOnce(keyChain).mockReturnValueOnce(fuzzyChain);
 
     const result = await findMatchingProductId(
-      { ...baseMsg, rawName: 'Соус Торчин Лагідний 350г' },
-      { ...baseNormalized, cleanedTitle: 'соус торчин лагідний 350г' },
+      { ...baseMsg, rawName: 'Соус Торчин дойпак 350г' },
+      { ...baseNormalized, cleanedTitle: 'соус торчин дойпак 350г' },
     );
 
     expect(result).toBe('same-item');

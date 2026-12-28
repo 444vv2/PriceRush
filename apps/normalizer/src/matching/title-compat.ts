@@ -21,11 +21,10 @@ const QUANTITY = /(?:\d+(?:[.,]\d+)?\s*-\s*)?(\d+(?:[.,]\d+)?)\s*(%|шт|кг|г
 const PACKS = /(?<![\d.,])(\d+)\s*(?:шт|ф\/п)?\s*[xх*×]\s*(?=\d+(?:[.,]\d+)?\s*(?:кг|гр|г|мл|л|шт)(?!\p{L}))|(?<=\d\s*(?:кг|гр|г|мл|л)\s*[xх*×]\s*)(\d+)(?![\d.,])/gu;
 const TO_GRAMS: Record<string, number> = { кг: 1000, гр: 1, г: 1, л: 1000, мл: 1 };
 const TO_MM: Record<string, number> = { см: 10, мм: 1 };
-// A title may add one descriptive word ("густий", a brand prefix); two or more
-// usually name a different variant ("яблуко вишня", "Black Barrel").
-const MAX_EXTRA_WORDS = 1;
-// Packaging and filler words that retailers add or drop at will.
-const IGNORED_WORDS = new Set(['пет', 'пак', 'упак', 'вак', 'тм', 'акція', 'новинка']);
+// Packaging and descriptive words that retailers add or drop at will. Any other
+// word in only one title may name a variant ("Журавлина", "безлактозна").
+const IGNORED_WORDS =
+  /^(?:пет|пак|упак|вак|бут|ціна|акція|новинка|дойп.*|стакан.*|ванночк.*|короб.*|для|смак|смаком|густ(?:ий|а|е)|тверд(?:ий|а|е)|світл(?:ий|а|е)|класичн(?:ий|а|е)|classic|безалкогол.*|pants)$/u;
 
 // Another product even when only one title says so. Not for a soft drink
 // ("напій"): that is alcohol-free whether the title says it or not.
@@ -68,9 +67,10 @@ function plainNumbers(title: string): Set<string> {
 const includesAll = (a: Set<string>, b: Set<string>) => [...b].every((n) => a.has(n));
 
 function words(title: string): string[] {
-  const text = title.replace(QUANTITY, ' ');
-  return [...new Set(text.match(/\p{L}{3,}/gu) ?? [])].filter(
-    (w) => !IGNORED_WORDS.has(w),
+  const text = title.replace(QUANTITY, ' ').replace(/(?<!\p{L})[xх][oо](?!\p{L})/gu, 'xo');
+  // "VS" and "XO" are short, but name different cognacs.
+  return [...new Set(text.match(/\p{L}{3,}|(?<!\p{L})(?:vs|xo)(?!\p{L})/gu) ?? [])].filter(
+    (w) => !IGNORED_WORDS.test(w),
   );
 }
 
@@ -88,14 +88,34 @@ const sameWord = (a: string, b: string) =>
   commonPrefix(a, b) >= Math.max(4, Math.min(a.length, b.length) - 2);
 
 /**
+ * Words of each title without a pair in the other. Every word pairs once, equal
+ * ones first, or "Молоко" would also stand for the brand "Молокія".
+ */
+function unpaired(a: string[], b: string[]): [string[], string[]] {
+  const onlyB = b.filter((w) => !a.includes(w));
+  const onlyA = a.filter((w) => {
+    if (b.includes(w)) return false;
+    const pair = onlyB.findIndex((v) => sameWord(w, v));
+    if (pair >= 0) onlyB.splice(pair, 1);
+    return pair < 0;
+  });
+  return [onlyA, onlyB];
+}
+
+/**
  * False when two titles describe different products: a different fat %, piece
  * count, weight, size or power, an alcohol-free, zero or light variant and the
  * usual one, a multipack and a single item, both sides carrying a word the other lacks
  * ("Йогурт Вишня" vs "Йогурт Персик") or a number the other lacks
- * ("LEGO 77076" vs "LEGO 77070"), or one side adding more than one word
- * ("Нектар яблучний" vs "Нектар яблуко вишня пастеризований").
+ * ("LEGO 77076" vs "LEGO 77070"), or one side adding a word that is not a filler
+ * ("Горілка Finlandia" vs "Горілка Finlandia Журавлина"). One word of a known
+ * brand may be added: chains often leave the manufacturer out.
  */
-export function titlesCompatible(a: string, b: string): boolean {
+export function titlesCompatible(
+  a: string,
+  b: string,
+  brands: (string | null | undefined)[] = [],
+): boolean {
   const left = fixHomoglyphs(a).toLowerCase();
   const right = fixHomoglyphs(b).toLowerCase();
 
@@ -124,10 +144,9 @@ export function titlesCompatible(a: string, b: string): boolean {
   const nb = plainNumbers(right);
   if (!includesAll(na, nb) && !includesAll(nb, na)) return false;
 
-  const wa = words(left);
-  const wb = words(right);
-  const onlyLeft = wa.filter((w) => !wb.some((v) => sameWord(w, v)));
-  const onlyRight = wb.filter((w) => !wa.some((v) => sameWord(w, v)));
+  const [onlyLeft, onlyRight] = unpaired(words(left), words(right));
   if (onlyLeft.length > 0 && onlyRight.length > 0) return false;
-  return Math.max(onlyLeft.length, onlyRight.length) <= MAX_EXTRA_WORDS;
+  const extra = [...onlyLeft, ...onlyRight];
+  const brandWords = words(brands.filter(Boolean).join(' ').toLowerCase());
+  return extra.length === 0 || (extra.length === 1 && brandWords.includes(extra[0]));
 }
