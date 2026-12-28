@@ -13,6 +13,8 @@ export const DRIZZLE = Symbol('DRIZZLE_CONNECTION');
       provide: DRIZZLE,
       useFactory: () => {
         const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+        // Without a listener a dropped idle connection would end the process.
+        pool.on('error', (err: Error) => console.error('[Postgres pool]', err.message));
         return drizzle(pool, { schema });
       },
     },
