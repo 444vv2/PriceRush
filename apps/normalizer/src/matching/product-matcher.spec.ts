@@ -19,6 +19,8 @@ jest.mock('./normalize-product', () => ({
   normalizeProduct: jest.fn(),
 }));
 
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
 import { findMatchingProductId, upsertProduct } from './product-matcher';
 import { findProductIdByAlias, ensureAlias } from './product-alias';
 import { normalizeProduct } from './normalize-product';
@@ -75,8 +77,8 @@ describe('findMatchingProductId (cascade order)', () => {
     expect(mockSelect).not.toHaveBeenCalled();
   });
 
-  it('falls through to barcode when no alias, and returns it without checking normalizedKey/fuzzy', async () => {
-    mockedFindByAlias.mockResolvedValue(null);
+  it('trusts the barcode over an alias of another product', async () => {
+    mockedFindByAlias.mockResolvedValue('alias-id');
     const barcodeChain = makeChain([{ id: 'barcode-id' }]);
     mockSelect.mockReturnValueOnce(barcodeChain);
 
@@ -161,13 +163,53 @@ describe('upsertProduct', () => {
 
     expect(result).toEqual({ productId: 'existing-id', wasCreated: false });
     expect(setMock).toHaveBeenCalledWith(
-      expect.objectContaining({ category: 'Соуси', brand: 'Торчин' }),
+      expect.objectContaining({ category: expect.anything(), brand: expect.anything() }),
     );
     expect(mockedEnsureAlias).toHaveBeenCalledWith(
       'existing-id',
       baseMsg.rawName,
       baseMsg.storeChain,
     );
+  });
+
+  /** What upsertProduct writes to an existing product, with SQL as text. */
+  async function writtenFor(msg: Partial<RawPriceMessage>) {
+    mockedFindByAlias.mockResolvedValue('existing-id');
+    mockSelect.mockReturnValue(makeChain([]));
+    mockInsert.mockReturnValue({
+      values: () => ({ onConflictDoNothing: () => Promise.resolve() }),
+    });
+    const setMock = jest
+      .fn()
+      .mockReturnValue({ where: jest.fn().mockResolvedValue(undefined) });
+    mockUpdate.mockReturnValue({ set: setMock });
+    await upsertProduct({ ...baseMsg, ...msg });
+
+    const written = setMock.mock.calls[0][0] as Record<string, string | SQL>;
+    return Object.fromEntries(
+      Object.entries(written).map(([key, value]) => [
+        key,
+        typeof value === 'string' ? value : new PgDialect().sqlToQuery(value).sql,
+      ]),
+    );
+  }
+
+  it("writes the zakaz.ua category, type and trademark as they are", async () => {
+    expect(
+      await writtenFor({ category: 'sauces-novus', brand: 'Торчин' }),
+    ).toEqual({ category: 'sauces-novus', type: 'grocery', brand: 'Торчин' });
+  });
+
+  it('lets a guess from another chain only fill what zakaz.ua left empty', async () => {
+    const written = await writtenFor({ category: 'sale_tovari' });
+    expect(written.category).toMatch(/^case when "products"."category" ~ /);
+    expect(written.brand).toMatch(/^case when "products"."category" ~ /);
+    expect(written.type).toMatch(/^case when "products"."category" ~ /);
+  });
+
+  it('adds a barcode to a product that has none', async () => {
+    const written = await writtenFor({ barcode: '5449000000996' });
+    expect(written.barcode).toMatch(/^coalesce\("products"."barcode", /);
   });
 
   it('creates a new product when nothing matches', async () => {

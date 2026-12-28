@@ -9,13 +9,13 @@ import 'dotenv/config';
 import { sql } from 'drizzle-orm';
 import { brands } from '@pricerush/shared-types';
 import { db, pool } from './db';
-import { classifyProduct } from './classification/product-type';
+import { classifyProduct, ZAKAZ_SLUG } from './classification/product-type';
 import { findKnownBrand } from './matching/brand-registry';
 
 const BATCH = 500;
+
 // zakaz.ua products carry the retailer's own trademark; keep it. Other brands
 // were found in the registry and are recomputed, so lookup fixes apply.
-const ZAKAZ_SLUG = /-(novus|metro|auchan)$/;
 
 async function main(): Promise<void> {
   const known = (await db.select({ name: brands.name }).from(brands)).map((b) => b.name);

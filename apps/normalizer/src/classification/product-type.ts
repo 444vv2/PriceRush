@@ -76,7 +76,7 @@ const words = (title: string) =>
 
 // Only zakaz.ua slugs describe the product; ATB's are promo campaign names
 // ("Christmas_baskets" holds noodles), so they are ignored.
-const ZAKAZ_SLUG = /-(novus|metro|auchan)$/;
+export const ZAKAZ_SLUG = /-(novus|metro|auchan)$/;
 
 function byCategory(category: string | null | undefined): ProductType | null {
   if (!category || !ZAKAZ_SLUG.test(category)) return null;

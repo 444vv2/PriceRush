@@ -1,4 +1,4 @@
-import { eq, sql, and, or, isNull } from 'drizzle-orm';
+import { eq, sql, and, or, isNull, type Column } from 'drizzle-orm';
 import { products, productAliases } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './../db';
@@ -6,7 +6,7 @@ import { findProductIdByAlias, ensureAlias } from './product-alias';
 import { normalizeProduct, NormalizedProduct } from './normalize-product';
 import { fixHomoglyphs, titlesCompatible } from './title-compat';
 import { registerBrandIfNew } from './brand-registry';
-import { classifyProduct } from '../classification/product-type';
+import { classifyProduct, ZAKAZ_SLUG } from '../classification/product-type';
 
 const SIMILARITY_THRESHOLD = 0.5;
 
@@ -77,17 +77,29 @@ export async function findMatchingProductId(
   msg: RawPriceMessage,
   normalized: NormalizedProduct,
 ): Promise<string | null> {
-  const byAlias = await findProductIdByAlias(msg.rawName, msg.storeChain);
-  if (byAlias) return byAlias;
-
+  // Before the alias: a chain may give two items the same title.
   const byBarcode = await findByBarcode(msg.barcode);
   if (byBarcode) return byBarcode;
+
+  const byAlias = await findProductIdByAlias(msg.rawName, msg.storeChain);
+  if (byAlias) return byAlias;
 
   const byKey = await findByNormalizedKey(normalized.normalizedKey);
   if (byKey) return byKey;
 
   return findByFuzzyName(msg, normalized);
 }
+
+/**
+ * zakaz.ua states the category and the trademark, other chains only let us
+ * guess them, so a guess never replaces what a zakaz.ua product already has.
+ */
+const unlessZakaz = (column: Column, guess: string) =>
+  sql`case when ${products.category} ~ ${ZAKAZ_SLUG.source} and nullif(${column}, 'other') is not null then ${column} else ${guess} end`;
+
+/** Fills an empty barcode; the column is unique, so not with one already taken. */
+const barcodeIfFree = (barcode: string) =>
+  sql`coalesce(${products.barcode}, (select ${barcode}::text where not exists (select 1 from products taken where taken.barcode = ${barcode})))`;
 
 export interface UpsertResult {
   productId: string;
@@ -107,11 +119,15 @@ export async function upsertProduct(
   const type = classifyProduct(msg.rawName, msg.category);
 
   if (existingId) {
+    const fromZakaz = ZAKAZ_SLUG.test(msg.category ?? '');
+    const value = (column: Column, text: string) =>
+      fromZakaz ? text : unlessZakaz(column, text);
     const metadata = {
-      ...(msg.category ? { category: msg.category } : {}),
+      ...(msg.category ? { category: value(products.category, msg.category) } : {}),
       ...(msg.imageUrl ? { imageUrl: msg.imageUrl } : {}),
-      ...(brand ? { brand } : {}),
-      ...(type !== 'other' ? { type } : {}),
+      ...(brand ? { brand: msg.brand ?? value(products.brand, brand) } : {}),
+      ...(type !== 'other' ? { type: value(products.type, type) } : {}),
+      ...(msg.barcode ? { barcode: barcodeIfFree(msg.barcode) } : {}),
     };
 
     if (Object.keys(metadata).length > 0) {
