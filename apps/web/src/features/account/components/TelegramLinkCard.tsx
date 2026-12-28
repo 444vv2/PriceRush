@@ -27,8 +27,8 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
       setGeneratedLink(res.link);
       // Auto-open in new tab for convenience
       window.open(res.link, "_blank", "noopener,noreferrer");
-    } catch (err: any) {
-      setError(err?.message ?? "Не вдалося згенерувати посилання для Telegram.");
+    } catch {
+      setError("Не вдалося згенерувати посилання для Telegram. Спробуйте ще раз.");
     } finally {
       setIsGenerating(false);
     }
@@ -44,8 +44,8 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
       await unlinkTelegram();
       await onChanged();
       setGeneratedLink(null);
-    } catch (err: any) {
-      setError(err?.message ?? "Не вдалося відв’язати Telegram.");
+    } catch {
+      setError("Не вдалося відв’язати Telegram. Спробуйте ще раз.");
     } finally {
       setIsUnlinking(false);
     }
@@ -95,9 +95,12 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
             >
               Відкрити Telegram
             </a>
-            <Button variant="outline" onClick={handleCopy}>
-              {copied ? "Скопійовано" : "Скопіювати посилання"}
-            </Button>
+            {/* Without HTTPS, as on a phone in the local network, there is no clipboard. */}
+            {window.isSecureContext && (
+              <Button variant="outline" onClick={handleCopy}>
+                {copied ? "Скопійовано" : "Скопіювати посилання"}
+              </Button>
+            )}
             <Button variant="outline" onClick={onChanged}>
               Перевірити підключення
             </Button>
