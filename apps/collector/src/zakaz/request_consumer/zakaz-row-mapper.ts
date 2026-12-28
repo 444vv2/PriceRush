@@ -1,6 +1,7 @@
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import { isRealBarcode } from '@pricerush/shared-types';
 import type { ZakazProduct } from './zakaz-api.types';
+import { realIsoDate } from '../../crawling/date';
 
 function kopiykyToUah(kopiykas: number): string {
   return (kopiykas / 100).toFixed(2);
@@ -13,7 +14,6 @@ export function toRawPriceMessage(
   // zakaz.ua sends GTIN-14 with a leading zero ("04820039802408"); other sources use EAN-13.
   const ean = (item.ean ?? '').replace(/^0(?=\d{13}$)/, '');
   const hasDiscount = item.discount.status && item.discount.old_price !== null;
-  const dueDate = item.discount.due_date;
 
   return {
     storeChain,
@@ -28,10 +28,9 @@ export function toRawPriceMessage(
     category: item.category_id ?? undefined,
     imageUrl: item.img?.s350x350,
     sourceUrl: item.web_url,
-    validUntil:
-      hasDiscount && dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
-        ? dueDate
-        : undefined,
+    validUntil: hasDiscount
+      ? (realIsoDate(item.discount.due_date ?? '') ?? undefined)
+      : undefined,
     scrapedAt: new Date().toISOString(),
   };
 }

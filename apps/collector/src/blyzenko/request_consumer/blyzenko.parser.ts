@@ -4,6 +4,7 @@ import {
   BlyzenkoPromotionsPage,
   RawBlyzenkoProduct,
 } from './blyzenko.types';
+import { realIsoDate } from '../../crawling/date';
 import { parsePrice } from '../../crawling/price';
 
 function makeExternalId(title: string, description: string): string {
@@ -16,7 +17,7 @@ function makeExternalId(title: string, description: string): string {
 /** "22/12/2026" -> "2026-12-22"; null for anything else. */
 function toIsoDate(text: string | undefined): string | null {
   const match = (text ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
+  return match ? realIsoDate(`${match[3]}-${match[2]}-${match[1]}`) : null;
 }
 
 function imageUrl(image: BlyzenkoPromoItem['image_product']): string | null {
