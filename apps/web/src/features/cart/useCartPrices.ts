@@ -29,11 +29,13 @@ export function useCartPrices(items: CartItem[]): UseCartPricesResult {
     if (productIds.length === 0) {
       setPricesByProduct({});
       setIsLoading(false);
+      setError(null);
       return;
     }
 
     let isMounted = true;
     setIsLoading(true);
+    setError(null);
 
     getPriceComparisonBatch(productIds)
       .then((data: Record<string, Price[]>) => {
