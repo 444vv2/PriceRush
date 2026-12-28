@@ -34,7 +34,11 @@ export function SearchBar() {
         <input
           type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            // Picking a result closes the list, but the cursor stays in the field.
+            setIsFocused(true);
+          }}
           onFocus={() => setIsFocused(true)}
           aria-label="Пошук товару"
           placeholder="Пошук товару"
