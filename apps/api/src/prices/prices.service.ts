@@ -180,7 +180,8 @@ export class PricesService {
     if (filter.minPrice != null) conditions.push(gte(promoPrice, String(filter.minPrice)));
     if (filter.maxPrice != null) conditions.push(lte(promoPrice, String(filter.maxPrice)));
     if (filter.minDiscount) {
-      conditions.push(sql`${discount} * 100 >= ${Math.min(Math.max(filter.minDiscount, 0), 100)}`);
+      // Rounded like the label on the site: an offer shown as 30% is "from 30%".
+      conditions.push(sql`round(${discount} * 100) >= ${Math.min(Math.max(filter.minDiscount, 0), 100)}`);
     }
     if (filter.endingSoon) {
       conditions.push(
