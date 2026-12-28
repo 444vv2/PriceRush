@@ -4,6 +4,7 @@ describe('classifyProduct', () => {
   it.each([
     ['Шоколад молочний Milka з цілим мигдалем 90г', 'sweets_snacks'],
     ['Сир «Комо» «Сметанковий» 50%, 100г', 'dairy_eggs'],
+    ['Крем-сир Philadelphia Original 175г', 'dairy_eggs'],
     ['Морозиво Рудь Цукрова вата 70г', 'frozen'],
     ['Гель для душу Nivea Creme Soft 750мл', 'personal_care'],
     ['Олія для масажу Mayur 120мл', 'personal_care'],
