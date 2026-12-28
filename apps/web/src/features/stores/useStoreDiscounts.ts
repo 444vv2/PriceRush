@@ -98,7 +98,11 @@ export function useStoreDiscounts(
       .catch(() => {
         if (!isMounted) return;
         // The rows on screen belong to the previous filter.
-        if (page === 1) setList({ items: [], total: 0 });
+        if (page === 1) {
+          setList({ items: [], total: 0 });
+          // Or going back to that filter would look loaded and empty.
+          setLoadedKey(null);
+        }
         setFailedKey(requestKey);
       });
 

@@ -149,7 +149,7 @@ function StoreDiscounts() {
           )}
 
           <div ref={sentinel} className="flex justify-center py-4 text-muted">
-            {isLoading && items.length > 0 && "Завантаження…"}
+            {isLoading && "Завантаження…"}
             {!isLoading && hasMore && (
               <Button variant="outline" onClick={loadMore}>
                 Показати ще
