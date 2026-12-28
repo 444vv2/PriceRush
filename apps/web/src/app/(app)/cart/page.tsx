@@ -15,6 +15,7 @@ export default function CartPage() {
     items,
     isLoading: isCartLoading,
     error: cartError,
+    changeError,
     updateQuantity,
     replaceProduct,
     removeItem,
@@ -47,6 +48,12 @@ export default function CartPage() {
       <PageTitle>
         Кошик, {items.length} {plural(items.length, ["товар", "товари", "товарів"])}
       </PageTitle>
+
+      {changeError && (
+        <p role="alert" className="text-danger">
+          {changeError}
+        </p>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-10 lg:items-start">
         {visible.length > 0 ? (
