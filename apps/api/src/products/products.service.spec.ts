@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { ProductsService } from './products.service';
+import { ProductsService, searchWords } from './products.service';
 
 /** Captures the SQL instead of running it, so no database is needed. */
 function setup() {
@@ -30,6 +30,10 @@ describe('ProductsService.search', () => {
     await service.search('сік - апельсин');
     expect(params()).toContain('%апельсин%');
     expect(params()).not.toContain('%-%');
+  });
+
+  it('gives the store page search the same words', () => {
+    expect(searchWords(' сік - апельсин & 1л ')).toEqual(['сік', 'апельсин', '1л']);
   });
 
   it('does not query for a blank search', async () => {

@@ -30,6 +30,13 @@ const NON_FOOD_TYPES: ProductType[] = [
 /** Makes % and _ typed by the user match themselves in LIKE. */
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, '\\$&');
 
+/** Words of a query. A lone "-" or "&" is not one: hardly any name would contain it. */
+export const searchWords = (query: string) =>
+  query
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word))
+    .slice(0, MAX_WORDS);
+
 @Injectable()
 export class ProductsService {
   constructor(
@@ -45,11 +52,7 @@ export class ProductsService {
    * one by one: against a whole long name a short query is never similar enough.
    */
   async search(query: string, limit = 20) {
-    // A lone "-" or "&" is not a word: hardly any name would contain it.
-    const words = query
-      .split(/\s+/)
-      .filter((word) => /[\p{L}\p{N}]/u.test(word))
-      .slice(0, MAX_WORDS);
+    const words = searchWords(query);
     if (words.length === 0) return [];
 
     const name = products.canonicalName;

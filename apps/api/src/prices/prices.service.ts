@@ -23,7 +23,7 @@ import {
   StoreDiscountsFilter,
 } from './models/store-discounts-filter.input';
 import { isCurrentOffer, UNDATED_OFFER_DAYS } from './is-current-offer';
-import { productSelect } from '../products/products.service';
+import { productSelect, searchWords } from '../products/products.service';
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
@@ -163,8 +163,7 @@ export class PricesService {
   ) {
     const conditions: (SQL | undefined)[] = [this.currentPromos(storeId)];
 
-    const words = (filter.search ?? '').trim().split(/\s+/).filter(Boolean);
-    for (const word of words) {
+    for (const word of searchWords(filter.search ?? '')) {
       conditions.push(ilike(products.canonicalName, `%${escapeLike(word)}%`));
     }
     const types = (filter.types ?? []).filter((t) =>
