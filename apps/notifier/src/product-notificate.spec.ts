@@ -167,6 +167,18 @@ describe('ProductNotificationService', () => {
     expect(bot.sendMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('drops an undated offer for one alert once it is a week old', async () => {
+    const seenAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    const { select, service } = setup([alert('111')]);
+    await service.notifyOffer({
+      ...EVENT,
+      validUntil: undefined,
+      seenAt,
+      alertId: 'alert-111',
+    });
+    expect(select).not.toHaveBeenCalled();
+  });
+
   it('asks for the one alert the event is meant for', async () => {
     const { wheres, service } = setup([]);
     await service.notifyOffer({ ...EVENT, alertId: 'alert-111' });

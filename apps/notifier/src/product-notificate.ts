@@ -46,9 +46,14 @@ export class ProductNotificationService {
   ): Promise<NotificationDispatchResult> {
     const result = { successful: 0, failed: 0 };
     // Events wait in Kafka while a service is down, so a promo may be over by
-    // now. For a just saved alert the api has already picked current offers.
+    // now. For a just saved alert the api sends offers it still shows: a promo
+    // without an end date stays on the site for 7 days.
     if (isOver(event.validUntil)) return result;
-    if (!event.alertId && isOutdated(event.seenAt)) return result;
+    if (event.alertId) {
+      if (!event.validUntil && isOutdated(event.seenAt, new Date(), 7)) return result;
+    } else if (isOutdated(event.seenAt)) {
+      return result;
+    }
 
     // An offer "from 2 pieces" counts as the promo; the message states the condition.
     const price = event.bulkPrice ?? event.price;

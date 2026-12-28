@@ -15,8 +15,15 @@ export function isOver(validUntil?: string | null, now = new Date()): boolean {
 }
 
 /** Collected over a day ago: two newer collections should have come since. */
-export function isOutdated(seenAt?: string, now = new Date()): boolean {
-  return seenAt !== undefined && now.getTime() - Date.parse(seenAt) > DAY_MS;
+export function isOutdated(
+  seenAt?: string,
+  now = new Date(),
+  maxDays = 1,
+): boolean {
+  return (
+    seenAt !== undefined &&
+    now.getTime() - Date.parse(seenAt) > maxDays * DAY_MS
+  );
 }
 
 /**

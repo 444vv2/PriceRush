@@ -37,6 +37,11 @@ describe('isOutdated', () => {
   ])('seen at %p -> %p', (seenAt, expected) => {
     expect(isOutdated(seenAt, now)).toBe(expected);
   });
+
+  it('allows more days when asked', () => {
+    expect(isOutdated(hoursAgo(25).toISOString(), now, 7)).toBe(false);
+    expect(isOutdated(hoursAgo(8 * 24).toISOString(), now, 7)).toBe(true);
+  });
 });
 
 describe('isNewOffer', () => {
