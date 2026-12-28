@@ -20,7 +20,12 @@ export default function CartPage() {
     replaceProduct,
     removeItem,
   } = useCart();
-  const { summaries, isLoading: isPricesLoading, error: pricesError } = useCartPrices(items);
+  const {
+    summaries,
+    isLoading: isPricesLoading,
+    error: pricesError,
+    priceNote,
+  } = useCartPrices(items);
   const hiddenChains = useChainFilterStore((state) => state.hiddenChains);
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
 
@@ -88,6 +93,7 @@ export default function CartPage() {
                 key={line.cartItemId}
                 line={line}
                 storeName={selected?.storeName ?? null}
+                priceNote={priceNote(line.product.id)}
                 onChangeQuantity={updateQuantity}
                 onReplace={replaceProduct}
                 onRemove={removeItem}
