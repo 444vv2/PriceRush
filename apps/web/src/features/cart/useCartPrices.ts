@@ -16,7 +16,6 @@ export function useCartPrices(items: CartItem[]): UseCartPricesResult {
   const [pricesByProduct, setPricesByProduct] = useState<
     Record<string, Price[]>
   >({});
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const productIds = useMemo(
@@ -28,13 +27,11 @@ export function useCartPrices(items: CartItem[]): UseCartPricesResult {
   useEffect(() => {
     if (productIds.length === 0) {
       setPricesByProduct({});
-      setIsLoading(false);
       setError(null);
       return;
     }
 
     let isMounted = true;
-    setIsLoading(true);
     setError(null);
 
     getPriceComparisonBatch(productIds)
@@ -43,9 +40,6 @@ export function useCartPrices(items: CartItem[]): UseCartPricesResult {
       })
       .catch(() => {
         if (isMounted) setError("Не вдалося завантажити ціни для кошика.");
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
       });
 
     return () => {
@@ -57,6 +51,9 @@ export function useCartPrices(items: CartItem[]): UseCartPricesResult {
     () => buildStoreSummaries(items, pricesByProduct),
     [items, pricesByProduct],
   );
+
+  // Not after a removal: the page would close a dialog open in it.
+  const isLoading = !error && productIds.some((id) => !(id in pricesByProduct));
 
   return { summaries, isLoading, error };
 }
