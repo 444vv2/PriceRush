@@ -12,6 +12,10 @@ export class ApiError extends Error {
   }
 }
 
+/** The user id inside an access token. */
+const accountOf = (token: string): string =>
+  JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub;
+
 /** Null means the session is over. Any other failure throws: the api may be restarting. */
 export async function refreshAccessToken(): Promise<string | null> {
   const res = await fetch(`${API_URL}/auth/refresh`, {
@@ -24,7 +28,15 @@ export async function refreshAccessToken(): Promise<string | null> {
 
   const data: { accessToken: string | null } = await res.json();
   if (!data.accessToken) return null;
+  const previous = useAuthStore.getState().accessToken;
   useAuthStore.getState().setAccessToken(data.accessToken);
+  if (previous && accountOf(previous) !== accountOf(data.accessToken)) {
+    // Someone else signed in from another tab, and the cookie is theirs now. Show
+    // their page; what was pressed on the old one must not change their data, so
+    // the request waiting for this token never goes on.
+    window.location.reload();
+    return new Promise(() => {});
+  }
   return data.accessToken;
 }
 
