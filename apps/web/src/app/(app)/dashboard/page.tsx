@@ -4,27 +4,22 @@ import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Notice } from "@/components/ui/Notice";
-import { PromoCalendar, type CalendarDay } from "@/features/promos/components/PromoCalendar";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { PromoCalendar } from "@/features/promos/components/PromoCalendar";
 import { PromoDaySection } from "@/features/promos/components/PromoDaySection";
 import type { PromoDay } from "@/features/promos/api";
+import { countByDay, type CalendarDay } from "@/features/promos/calendar-days";
 import { usePromoCalendar } from "@/features/promos/usePromoCalendar";
 import { ChainLogo } from "@/features/stores/components/ChainLogo";
 import type { ChainSummary } from "@/features/stores/types";
 import { useStoreChains } from "@/features/stores/useStoreChains";
 import { useChainFilterStore } from "@/stores/chain-filter-store";
 import { cn } from "@/lib/cn";
-import { formatCount, formatDay, plural, toIsoDay } from "@/lib/format";
+import { formatCount, formatDay, plural } from "@/lib/format";
 
 const CALENDAR_DAYS = 21;
 const BUSIEST_DAYS = 2;
 const PROMOS: [string, string, string] = ["акція", "акції", "акцій"];
-
-function nextDays(count: number) {
-  const today = new Date();
-  return Array.from({ length: count }, (_, i) =>
-    toIsoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)),
-  );
-}
 
 /** What the board shows before a day is picked: the nearest day and the busiest ones. */
 function previewDays(days: CalendarDay[]) {
@@ -50,13 +45,10 @@ function Board() {
         .flatMap((chain) => chain.storeIds),
     [chains, hiddenChains],
   );
-  const days = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const { storeId, date, count } of calendar ?? []) {
-      if (date && storeIds.includes(storeId)) counts.set(date, (counts.get(date) ?? 0) + count);
-    }
-    return nextDays(CALENDAR_DAYS).map((date) => ({ date, count: counts.get(date) ?? 0 }));
-  }, [calendar, storeIds]);
+  const days = useMemo(
+    () => countByDay(calendar ?? [], CALENDAR_DAYS, storeIds),
+    [calendar, storeIds],
+  );
 
   const error = calendarError ?? chainsError;
   if (error) return <Notice isError>{error}</Notice>;
@@ -70,13 +62,13 @@ function Board() {
     router.push(date === picked?.date ? pathname : `${pathname}?day=${date}`, { scroll: false });
 
   return (
-    <div className="space-y-5">
-      <h1 className="font-display text-[34px] leading-[1.05] font-bold text-balance sm:text-5xl">
+    <div className="space-y-8">
+      <PageTitle>
         {picked && picked.date !== days[0].date ? formatDay(picked.date) : "Сьогодні"}{" "}
         {headline.count === 0
           ? "акції не закінчуються"
           : `${plural(headline.count, ["закінчується", "закінчуються", "закінчуються"])} ${formatCount(headline.count)} ${plural(headline.count, PROMOS)}`}
-      </h1>
+      </PageTitle>
 
       <PromoCalendar days={days} selected={picked?.date ?? null} onSelect={selectDay} />
 
@@ -90,9 +82,9 @@ function Board() {
               aria-pressed={isShown}
               title={isShown ? `Сховати: ${name}` : `Показати: ${name}`}
               onClick={() => toggleChain(chain)}
-              className={cn("rounded-[10px]", !isShown && "opacity-35 grayscale")}
+              className={cn("rounded-lg", !isShown && "opacity-35 grayscale")}
             >
-              <ChainLogo chain={chain} name={name} className="h-11 w-23 sm:h-12 sm:w-26" />
+              <ChainLogo chain={chain} name={name} size="lg" />
             </button>
           );
         })}
@@ -106,7 +98,7 @@ function Board() {
         </Notice>
       )}
       {picked && (
-        <Link href={pathname} scroll={false} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-accent">
+        <Link href={pathname} scroll={false} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-muted">
           Усе табло
         </Link>
       )}
@@ -130,9 +122,9 @@ function ChainTotals({ chains, calendar }: { chains: ChainSummary[]; calendar: P
   const countOf = (days: PromoDay[]) => days.reduce((sum, day) => sum + day.count, 0);
 
   return (
-    <section className="overflow-hidden rounded-[14px] bg-panel">
-      <h2 className="px-4 py-3 font-display text-2xl font-semibold lg:px-5">Усі акції за мережами</h2>
-      <ul className="grid sm:grid-cols-2">
+    <section>
+      <h2 className="pb-3 font-display text-xl font-semibold">Усі акції за мережами</h2>
+      <ul className="grid sm:grid-cols-2 sm:gap-x-10">
         {chains.map(({ chain, name, storeIds, representativeStoreId }) => {
           const promos = calendar.filter((day) => storeIds.includes(day.storeId));
           const total = countOf(promos);
@@ -141,16 +133,15 @@ function ChainTotals({ chains, calendar }: { chains: ChainSummary[]; calendar: P
             <li key={chain} className="border-t border-line">
               <Link
                 href={`/stores/${representativeStoreId}`}
-                className="flex min-h-16 items-center gap-4 px-4 py-2.5 hover:bg-line/40 lg:px-5"
+                className="group flex min-h-14 items-center gap-4 py-2"
               >
-                <ChainLogo chain={chain} name={name} className="h-10 w-24" />
-                <span>
+                <ChainLogo chain={chain} name={name} />
+                <span className="flex-1 text-muted">
+                  {undated > 0 &&
+                    (undated === total ? "без дати завершення" : `${formatCount(undated)} без дати завершення`)}
+                </span>
+                <span className="underline-offset-4 group-hover:underline">
                   {formatCount(total)} {plural(total, PROMOS)}
-                  {undated > 0 && (
-                    <span className="block text-sm text-muted">
-                      {undated === total ? "без дати завершення" : `${formatCount(undated)} без дати завершення`}
-                    </span>
-                  )}
                 </span>
               </Link>
             </li>
