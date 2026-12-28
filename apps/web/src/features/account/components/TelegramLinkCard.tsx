@@ -70,7 +70,7 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
         {isLinked
           ? "Бот напише, щойно на вибраний товар з’явиться знижка"
           : generatedLink
-            ? "Відкрийте бота й натисніть Start. Посилання діє 15 хвилин."
+            ? "Відкрийте бота й натисніть Start. Посилання діє 15 хвилин, потім створіть нове."
             : "Підключіть бота, щоб дізнаватися про знижки на вибрані товари"}
       </p>
 
@@ -103,6 +103,9 @@ export function TelegramLinkCard({ user, onChanged }: TelegramLinkCardProps) {
             )}
             <Button variant="outline" onClick={onChanged}>
               Перевірити підключення
+            </Button>
+            <Button variant="outline" disabled={isGenerating} onClick={handleGenerateLink}>
+              Нове посилання
             </Button>
           </>
         ) : (
