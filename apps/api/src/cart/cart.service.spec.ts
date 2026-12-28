@@ -61,22 +61,23 @@ describe('CartService', () => {
   });
 
   describe('replaceProduct', () => {
+    // The first query locks the user's row.
     const line = { id: 'c1', productId: 'p1', quantity: 2 };
 
     it('changes the product of the line', async () => {
       const replaced = { ...line, productId: 'p2' };
-      const { calls, service } = setup([line], [], [replaced]);
+      const { calls, service } = setup([], [line], [], [replaced]);
 
       expect(await service.replaceProduct('u1', 'c1', 'p2')).toEqual(replaced);
-      expect(calls).toEqual(['select', 'update', 'update']);
+      expect(calls).toEqual(['select', 'select', 'update', 'update']);
     });
 
     it('joins the line with the one that already has the product', async () => {
       const joined = { id: 'c2', productId: 'p2', quantity: 5 };
-      const { calls, written, service } = setup([line], [joined]);
+      const { calls, written, service } = setup([], [line], [joined]);
 
       expect(await service.replaceProduct('u1', 'c1', 'p2')).toEqual(joined);
-      expect(calls).toEqual(['select', 'update', 'delete']);
+      expect(calls).toEqual(['select', 'select', 'update', 'delete']);
       expect(new PgDialect().sqlToQuery(written[0].quantity!)).toMatchObject({
         sql: '"cart_items"."quantity" + $1',
         params: [2],
@@ -84,19 +85,19 @@ describe('CartService', () => {
     });
 
     it('leaves the line alone when the product is the same', async () => {
-      const { calls, service } = setup([line]);
+      const { calls, service } = setup([], [line]);
 
       expect(await service.replaceProduct('u1', 'c1', 'p1')).toEqual(line);
-      expect(calls).toEqual(['select']);
+      expect(calls).toEqual(['select', 'select']);
     });
 
     it("does not touch a line missing from the user's cart", async () => {
-      const { calls, service } = setup([]);
+      const { calls, service } = setup([], []);
 
       await expect(
         service.replaceProduct('u1', 'c1', 'p2'),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(calls).toEqual(['select']);
+      expect(calls).toEqual(['select', 'select']);
     });
   });
 });

@@ -8,7 +8,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
 import * as schema from '@pricerush/shared-types';
-import { cartItems } from '@pricerush/shared-types';
+import { cartItems, users } from '@pricerush/shared-types';
 
 function assertPositive(quantity: number) {
   if (quantity < 1) {
@@ -65,6 +65,10 @@ export class CartService {
   /** The cart holds one line per product, so a repeated one joins its line. */
   async replaceProduct(userId: string, cartItemId: string, productId: string) {
     return this.db.transaction(async (tx) => {
+      // Two tabs replacing at once would lock each other's lines in turn (deadlock)
+      // or both insert the same product, so changes of one cart take turns.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+
       const [item] = await tx
         .select()
         .from(cartItems)
