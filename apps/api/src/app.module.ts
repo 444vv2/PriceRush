@@ -14,6 +14,7 @@ import { RedisModule } from './redis/redis.module';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { GraphQLModule } from '@nestjs/graphql';
 import { join } from 'path';
+import { hideInternalError } from './common/hide-internal-error';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { join } from 'path';
       driver: ApolloDriver,
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
+      formatError: hideInternalError,
       subscriptions: {
         'graphql-ws': true,
       },
