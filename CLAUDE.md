@@ -77,4 +77,4 @@ flowchart LR
 
 ## Корисні скіли
 
-`engineering:code-review` / `ponytail-review` — перед комітом; `engineering:testing-strategy` — для api/web тестів; `engineering:system-design` / `architecture` — для notifier/price_alerts; `engineering:tech-debt` — аудит; `run` — підняти й перевірити застосунок. Graphify MCP (`444vv2/PriceRush`) індексує лише default-гілку `main` (Free plan).
+`engineering:code-review` / `ponytail-review` — перед комітом; `engineering:testing-strategy` — для api/web тестів; `engineering:system-design` / `architecture` — для notifier/price_alerts; `engineering:tech-debt` — аудит; `bug-hunt` (`.claude/skills/`) — знайти й довести баги; `claude-security` (плагін Anthropic) — вразливості; `run` — підняти й перевірити застосунок. Graphify MCP (`444vv2/PriceRush`) індексує лише default-гілку `main` (Free plan).
