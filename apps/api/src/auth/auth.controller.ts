@@ -9,6 +9,7 @@ import {
   Res,
   UnauthorizedException,
   UploadedFile,
+  UseFilters,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import { basename, join } from 'path';
 import { unlink } from 'fs/promises';
 import type { Request, Response } from 'express';
 import { AuthService, OAUTH_EMAIL_TAKEN } from './auth.service';
+import { OAuthErrorFilter } from './oauth-error.filter';
 import { finishOAuthState } from './oauth-state';
 import { avatarExtension, isImageFile } from './avatar-file';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -57,6 +59,7 @@ export class AuthController {
   googleAuth() {}
 
   @Get('google/callback')
+  @UseFilters(OAuthErrorFilter)
   @UseGuards(GoogleAuthGuard)
   async googleCallback(@Req() req: Request, @Res() res: Response) {
     return this.handleOAuthCallback(req, res);
@@ -67,6 +70,7 @@ export class AuthController {
   githubAuth() {}
 
   @Get('github/callback')
+  @UseFilters(OAuthErrorFilter)
   @UseGuards(GithubAuthGuard)
   async githubCallback(@Req() req: Request, @Res() res: Response) {
     return this.handleOAuthCallback(req, res);
