@@ -18,7 +18,6 @@ export default function ProductPage() {
 
   if (isLoading) return <Notice>Завантаження…</Notice>;
   if (error) return <Notice isError>{error}</Notice>;
-  if (prices.length === 0) return <Notice>Актуальних цін на цей товар зараз немає.</Notice>;
 
   const visiblePrices = prices
     .filter((entry) => !hiddenChains.includes(entry.store.chain))
@@ -30,9 +29,11 @@ export default function ProductPage() {
 
   return (
     <div className="space-y-8">
-      <ProductHero product={prices[0].product} />
+      {prices.length > 0 && <ProductHero product={prices[0].product} />}
 
-      {visiblePrices.length === 0 ? (
+      {prices.length === 0 ? (
+        <Notice>Актуальних цін на цей товар зараз немає.</Notice>
+      ) : visiblePrices.length === 0 ? (
         <Notice>
           Усі мережі, де є цей товар, сховано. Повернути їх можна логотипами на головній.
         </Notice>
