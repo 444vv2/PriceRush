@@ -19,6 +19,8 @@ jest.mock('./normalize-product', () => ({
   normalizeProduct: jest.fn(),
 }));
 
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
 import { findMatchingProductId, upsertProduct } from './product-matcher';
 import { findProductIdByAlias, ensureAlias } from './product-alias';
 import { normalizeProduct } from './normalize-product';
@@ -75,8 +77,8 @@ describe('findMatchingProductId (cascade order)', () => {
     expect(mockSelect).not.toHaveBeenCalled();
   });
 
-  it('falls through to barcode when no alias, and returns it without checking normalizedKey/fuzzy', async () => {
-    mockedFindByAlias.mockResolvedValue(null);
+  it('trusts the barcode over an alias of another product', async () => {
+    mockedFindByAlias.mockResolvedValue('alias-id');
     const barcodeChain = makeChain([{ id: 'barcode-id' }]);
     mockSelect.mockReturnValueOnce(barcodeChain);
 
@@ -87,6 +89,37 @@ describe('findMatchingProductId (cascade order)', () => {
 
     expect(result).toBe('barcode-id');
     expect(mockSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not give an item with an unknown barcode to a product with another one', async () => {
+    mockedFindByAlias.mockResolvedValue('alias-id');
+    const keyChain = makeChain([]);
+    mockSelect
+      .mockReturnValueOnce(makeChain([])) // barcode
+      .mockReturnValueOnce(makeChain([{ id: 'alias-id' }])) // the alias product has a barcode
+      .mockReturnValueOnce(keyChain)
+      .mockReturnValueOnce(makeChain([])); // fuzzy
+
+    const result = await findMatchingProductId(
+      { ...baseMsg, barcode: '5449000000996' },
+      baseNormalized,
+    );
+
+    expect(result).toBeNull();
+    const [[keyCondition]] = keyChain.where.mock.calls as [[SQL]];
+    expect(new PgDialect().sqlToQuery(keyCondition).sql).toContain('"barcode" is null');
+  });
+
+  it('keeps the alias when its product has no barcode yet', async () => {
+    mockedFindByAlias.mockResolvedValue('alias-id');
+    mockSelect.mockReturnValue(makeChain([]));
+
+    const result = await findMatchingProductId(
+      { ...baseMsg, barcode: '5449000000996' },
+      baseNormalized,
+    );
+
+    expect(result).toBe('alias-id');
   });
 
   it('falls through to normalizedKey when no alias/barcode', async () => {
@@ -122,8 +155,8 @@ describe('findMatchingProductId (cascade order)', () => {
     mockSelect.mockReturnValueOnce(keyChain).mockReturnValueOnce(fuzzyChain);
 
     const result = await findMatchingProductId(
-      { ...baseMsg, rawName: 'Соус Торчин Лагідний 350г' },
-      { ...baseNormalized, cleanedTitle: 'соус торчин лагідний 350г' },
+      { ...baseMsg, rawName: 'Соус Торчин дойпак 350г' },
+      { ...baseNormalized, cleanedTitle: 'соус торчин дойпак 350г' },
     );
 
     expect(result).toBe('same-item');
@@ -161,13 +194,73 @@ describe('upsertProduct', () => {
 
     expect(result).toEqual({ productId: 'existing-id', wasCreated: false });
     expect(setMock).toHaveBeenCalledWith(
-      expect.objectContaining({ category: 'Соуси', brand: 'Торчин' }),
+      expect.objectContaining({ category: expect.anything(), brand: expect.anything() }),
     );
     expect(mockedEnsureAlias).toHaveBeenCalledWith(
       'existing-id',
       baseMsg.rawName,
       baseMsg.storeChain,
     );
+  });
+
+  /** What upsertProduct writes to an existing product, with SQL as text. */
+  async function writtenFor(
+    msg: Partial<RawPriceMessage>,
+    productWithoutBarcode: { canonicalName: string }[] = [],
+  ) {
+    mockedFindByAlias.mockResolvedValue('existing-id');
+    mockSelect
+      .mockReturnValueOnce(makeChain([])) // barcode
+      .mockReturnValueOnce(makeChain([])) // the alias product has no barcode
+      .mockReturnValue(makeChain(productWithoutBarcode));
+    mockInsert.mockReturnValue({
+      values: () => ({ onConflictDoNothing: () => Promise.resolve() }),
+    });
+    const setMock = jest
+      .fn()
+      .mockReturnValue({ where: jest.fn().mockResolvedValue(undefined) });
+    mockUpdate.mockReturnValue({ set: setMock });
+    await upsertProduct({ ...baseMsg, ...msg });
+
+    const written = setMock.mock.calls[0][0] as Record<string, string | SQL>;
+    return Object.fromEntries(
+      Object.entries(written).map(([key, value]) => [
+        key,
+        typeof value === 'string' ? value : new PgDialect().sqlToQuery(value).sql,
+      ]),
+    );
+  }
+
+  it("writes the zakaz.ua category, type and trademark as they are", async () => {
+    expect(
+      await writtenFor({ category: 'sauces-novus', brand: 'Торчин' }),
+    ).toEqual({ category: 'sauces-novus', type: 'grocery', brand: 'Торчин' });
+  });
+
+  it('lets a guess from another chain only fill what zakaz.ua left empty', async () => {
+    const written = await writtenFor({ category: 'sale_tovari' });
+    expect(written.category).toMatch(/^case when "products"."category" ~ /);
+    expect(written.brand).toMatch(/^case when "products"."category" ~ /);
+    expect(written.type).toMatch(/^case when "products"."category" ~ /);
+  });
+
+  it('keeps a stated trademark when a zakaz.ua chain sends none', async () => {
+    const written = await writtenFor({ category: 'sauces-metro' });
+    expect(written.brand).toMatch(/^case when "products"."category" ~ /);
+  });
+
+  it('adds a barcode to a product that has none', async () => {
+    const written = await writtenFor({ barcode: '5449000000996' }, [
+      { canonicalName: 'Соус Торчин 350 г' },
+    ]);
+    expect(written.barcode).toMatch(/^coalesce\("products"."barcode", /);
+  });
+
+  it('does not give a barcode to another item an old alias leads to', async () => {
+    const written = await writtenFor({ barcode: '5449000000996' }, [
+      { canonicalName: 'Кетчуп Чумак 500г' },
+    ]);
+    expect(written).not.toHaveProperty('barcode');
   });
 
   it('creates a new product when nothing matches', async () => {

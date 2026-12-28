@@ -5,10 +5,10 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '@pricerush/shared-types';
-import { priceAlerts, products } from '@pricerush/shared-types';
+import { alertNotifications, priceAlerts, products } from '@pricerush/shared-types';
 import { DRIZZLE } from '../db/drizzle.module';
 import { KafkaProducerService } from '../kafka/producer';
 import { PricesService } from '../prices/prices.service';
@@ -64,6 +64,26 @@ export class PriceAlertsService {
     const product = await this.productsService.findOne(productId);
     if (!product) throw new NotFoundException('Product not found');
 
+    // Another condition: what the old one was told about does not count.
+    await this.db.delete(alertNotifications).where(
+      inArray(
+        alertNotifications.alertId,
+        this.db
+          .select({ id: priceAlerts.id })
+          .from(priceAlerts)
+          .where(
+            and(
+              eq(priceAlerts.productId, productId),
+              eq(priceAlerts.userId, userId),
+              or(
+                sql`${priceAlerts.targetPrice} is distinct from ${targetPrice}::numeric`,
+                ne(priceAlerts.notifyOnAnyDrop, notifyOnAnyDrop),
+              ),
+            ),
+          ),
+      ),
+    );
+
     const [alert] = await this.db
       .insert(priceAlerts)
       .values({ userId, productId, targetPrice, notifyOnAnyDrop })
@@ -73,15 +93,19 @@ export class PriceAlertsService {
       })
       .returning();
 
-    // The alert is saved either way; the next collection repeats these offers.
-    await this.publishCurrentOffers(productId).catch((err) =>
+    // The alert is saved either way, so the user does not wait for Kafka; the
+    // next collection repeats these offers.
+    void this.publishCurrentOffers(productId, alert.id).catch((err) =>
       this.logger.error(`Could not publish offers of ${productId}:`, err),
     );
     return { ...alert, product };
   }
 
-  /** Lets the notifier tell the user at once about a discount already on. */
-  private async publishCurrentOffers(productId: string): Promise<void> {
+  /** Lets the notifier tell this user at once about a discount already on. */
+  private async publishCurrentOffers(
+    productId: string,
+    alertId: string,
+  ): Promise<void> {
     const offers = await this.pricesService.findByProduct(productId);
     await this.kafkaProducer.publishPriceEvents(
       offers
@@ -95,6 +119,8 @@ export class PriceAlertsService {
           bulkMinQuantity: offer.bulkMinQuantity ?? undefined,
           validUntil: offer.validUntil ?? undefined,
           changeType: 'unchanged' as const,
+          seenAt: (offer.lastSeenAt ?? offer.collectedAt).toISOString(),
+          alertId,
         })),
     );
   }

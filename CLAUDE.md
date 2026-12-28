@@ -32,7 +32,7 @@ npm-workspaces монорепо, TypeScript скрізь. Event-driven пайп�
 
 Тип і бренд товару (normalizer): `classification/product-type.ts` відносить товар до одного з `PRODUCT_TYPES` (shared-types) за категорією zakaz або першим словом назви; бренд — `trademark` від zakaz або пошук у реєстрі `brands` цілими словами (`matching/brand-registry.ts`). `backfill:types` на робочій базі не запускати: псує частину брендів і типів (див. ROADMAP). Сторінка магазину фільтрує через `storeDiscounts(filter)` + `storeFacets` (API), фільтри живуть в URL.
 
-Матчинг товару (normalizer `matching/product-matcher.ts`): alias мережі → barcode (лише `isRealBarcode`) → `normalizedKey` (бренд + уся очищена назва + вага) → pg_trgm `similarity > 0.5` з фільтром ваги → створення нового товару + alias. Ціна пишеться лише коли `detectPriceDiff` бачить зміну.
+Матчинг товару (normalizer `matching/product-matcher.ts`): barcode (лише `isRealBarcode`) → alias мережі → `normalizedKey` (бренд + уся очищена назва + вага) → pg_trgm `similarity > 0.5` з фільтром ваги → створення нового товару + alias. Ціна пишеться лише коли `detectPriceDiff` бачить зміну.
 
 ## Граф модулів
 
@@ -77,4 +77,4 @@ flowchart LR
 
 ## Корисні скіли
 
-`engineering:code-review` / `ponytail-review` — перед комітом; `engineering:testing-strategy` — для api/web тестів; `engineering:system-design` / `architecture` — для notifier/price_alerts; `engineering:tech-debt` — аудит; `run` — підняти й перевірити застосунок. Graphify MCP (`444vv2/PriceRush`) індексує лише default-гілку `main` (Free plan).
+`engineering:code-review` / `ponytail-review` — перед комітом; `engineering:testing-strategy` — для api/web тестів; `engineering:system-design` / `architecture` — для notifier/price_alerts; `engineering:tech-debt` — аудит; `bug-hunt` (`.claude/skills/`) — знайти й довести баги; `claude-security` (плагін Anthropic) — вразливості; `run` — підняти й перевірити застосунок. Graphify MCP (`444vv2/PriceRush`) індексує лише default-гілку `main` (Free plan).

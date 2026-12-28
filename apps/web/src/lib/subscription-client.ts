@@ -1,6 +1,8 @@
 import { createClient, Client } from "graphql-ws";
 import { API_URL } from "./api-url";
 
+const MAX_RETRY_WAIT_MS = 30_000;
+
 let client: Client | null = null;
 
 export function getSubscriptionClient(): Client {
@@ -18,7 +20,12 @@ export function getSubscriptionClient(): Client {
 
     client = createClient({
       url: `${wsOrigin}${API_URL}/graphql`,
-      retryAttempts: 10,
+      // A laptop may sleep for hours; the page must come back to life after that.
+      retryAttempts: Infinity,
+      retryWait: (retries) =>
+        new Promise((resolve) =>
+          setTimeout(resolve, Math.min(1000 * 2 ** retries, MAX_RETRY_WAIT_MS) + Math.random() * 1000),
+        ),
       shouldRetry: () => true,
     });
   }
@@ -30,7 +37,8 @@ export function subscribeGraphQL<T>(
   query: string,
   variables: Record<string, unknown>,
   onData: (data: T) => void,
-  onError?: (err: unknown) => void,
+  /** The connection was lost and is back: updates sent meanwhile did not arrive. */
+  onReconnect?: () => void,
 ): () => void {
   if (typeof window === "undefined") {
     return () => {};
@@ -51,11 +59,17 @@ export function subscribeGraphQL<T>(
       },
       error: (err) => {
         console.warn("[GraphQL Subscription Error]:", err);
-        onError?.(err);
       },
       complete: () => {},
     },
   );
 
-  return unsubscribe;
+  const stopListening = subClient.on("connected", (_socket, _payload, wasRetry) => {
+    if (wasRetry) onReconnect?.();
+  });
+
+  return () => {
+    stopListening();
+    unsubscribe();
+  };
 }

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
 export default function HomePage() {
-  redirect("/login");
+  // AuthGate there sends a guest on to /login.
+  redirect("/dashboard");
 }

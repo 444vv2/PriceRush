@@ -172,6 +172,7 @@ describe('AtbParser', () => {
     it('returns null without a valid DD.MM date', () => {
       expect(promoEndDate('', dec22)).toBeNull();
       expect(promoEndDate('до 31.13', dec22)).toBeNull();
+      expect(promoEndDate('до 31.11', dec22)).toBeNull();
     });
   });
 

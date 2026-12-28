@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/lib/cn";
 import { formatCount, formatPrice } from "@/lib/format";
 
 interface PriceRangeSliderProps {
@@ -48,7 +49,7 @@ export function PriceRangeSlider({ min, max, value, onChange }: PriceRangeSlider
 
   return (
     <div className="space-y-2">
-      <div className="relative h-5">
+      <div className="relative isolate h-5">
         <div className="absolute inset-x-0 top-2 h-1 rounded-full bg-line" />
         <div
           className="absolute top-2 h-1 rounded-full bg-muted"
@@ -63,7 +64,8 @@ export function PriceRangeSlider({ min, max, value, onChange }: PriceRangeSlider
           onChange={(e) => setFrom(Math.min(toPrice(+e.target.value, lo, max), to))}
           onPointerUp={commit}
           onKeyUp={commit}
-          className={thumb}
+          // On top in the right half: where both thumbs meet at the end, only this one can move.
+          className={cn(thumb, left > 50 && "z-10")}
         />
         <input
           type="range"

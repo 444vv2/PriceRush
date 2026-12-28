@@ -33,6 +33,8 @@ export function useFavorite(productId: string): UseFavoriteResult {
   const toggle = async () => {
     const nextValue = !isFavorited;
     setIsFavorited(nextValue);
+    // The button waits: two requests at once could be saved in the wrong order.
+    setIsLoading(true);
 
     try {
       if (nextValue) {
@@ -42,6 +44,8 @@ export function useFavorite(productId: string): UseFavoriteResult {
       }
     } catch {
       setIsFavorited(!nextValue);
+    } finally {
+      setIsLoading(false);
     }
   };
 

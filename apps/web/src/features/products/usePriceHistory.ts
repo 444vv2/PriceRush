@@ -21,6 +21,7 @@ export function usePriceHistory(
   useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
+    setError(null);
 
     getPriceHistory(productId, period)
       .then((data) => {

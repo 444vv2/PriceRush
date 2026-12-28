@@ -15,7 +15,8 @@ export class FavoritesService {
     const rows = await this.db
       .select({ productId: favorites.productId })
       .from(favorites)
-      .where(eq(favorites.userId, userId));
+      .where(eq(favorites.userId, userId))
+      .orderBy(favorites.createdAt, favorites.id);
 
     return rows.map((row) => row.productId);
   }
@@ -32,10 +33,10 @@ export class FavoritesService {
   }
 
   async addFavorite(userId: string, productId: string): Promise<boolean> {
-    const alreadyFavorited = await this.isFavorited(userId, productId);
-    if (alreadyFavorited) return true;
-
-    await this.db.insert(favorites).values({ userId, productId });
+    await this.db
+      .insert(favorites)
+      .values({ userId, productId })
+      .onConflictDoNothing();
     return true;
   }
 

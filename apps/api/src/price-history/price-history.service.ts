@@ -33,7 +33,7 @@ export class PriceHistoryService {
 
     const result = await this.db.execute<PriceHistoryRow>(sql`
       SELECT
-        date_trunc(${truncUnit}, collected_at) AS bucket,
+        date_trunc(${truncUnit}, collected_at at time zone 'utc', 'Europe/Kyiv') AS bucket,
         AVG(price) AS average_price
       FROM prices
       WHERE product_id = ${productId}

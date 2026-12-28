@@ -13,6 +13,8 @@ interface CartLineRowProps {
   line: StoreCartLine;
   /** Shown when the chain does not sell the product: "Немає в Сільпо". */
   storeName: string | null;
+  /** Shown instead while it is not known whether any chain sells it. */
+  priceNote: string | null;
   onChangeQuantity: (cartItemId: string, quantity: number) => void;
   onReplace: (cartItemId: string, productId: string) => void;
   onRemove: (cartItemId: string) => void;
@@ -24,6 +26,7 @@ const ACTION_CLASS =
 export function CartLineRow({
   line,
   storeName,
+  priceNote,
   onChangeQuantity,
   onReplace,
   onRemove,
@@ -54,6 +57,8 @@ export function CartLineRow({
                   quantity < price.bulkMinQuantity! &&
                   `, від ${price.bulkMinQuantity} шт по ${formatPrice(price.bulkPrice)}`}
               </p>
+            ) : priceNote ? (
+              <p role="status" className="text-sm text-muted">{priceNote}</p>
             ) : (
               <p className="text-sm text-danger">
                 {storeName ? `Немає в мережі ${storeName}` : "Зараз немає в жодній мережі"}

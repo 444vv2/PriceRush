@@ -13,7 +13,12 @@ import * as schema from '@pricerush/shared-types';
 import { db as defaultDb } from './db';
 import { TelegramBotService } from './telegram/telegram-bot.service';
 import { NotificationMessageBuilder } from './notifications/notification-message.builder';
-import { isDiscounted, isNewOffer } from './notifications/offer-rules';
+import {
+  isDiscounted,
+  isNewOffer,
+  isOutdated,
+  isOver,
+} from './notifications/offer-rules';
 import { DRIZZLE_DB } from './telegram/telegram-link.service';
 
 export interface NotificationDispatchResult {
@@ -40,6 +45,15 @@ export class ProductNotificationService {
     event: PriceEventMessage,
   ): Promise<NotificationDispatchResult> {
     const result = { successful: 0, failed: 0 };
+    // Events wait in Kafka while a service is down, so a promo may be over by
+    // now. For a just saved alert the api sends offers it still shows: a promo
+    // without an end date stays on the site for 7 days.
+    if (isOver(event.validUntil)) return result;
+    if (event.alertId) {
+      if (!event.validUntil && isOutdated(event.seenAt, new Date(), 7)) return result;
+    } else if (isOutdated(event.seenAt)) {
+      return result;
+    }
 
     // An offer "from 2 pieces" counts as the promo; the message states the condition.
     const price = event.bulkPrice ?? event.price;
@@ -86,7 +100,7 @@ export class ProductNotificationService {
       bulk: event.bulkMinQuantity
         ? { minQuantity: event.bulkMinQuantity, singlePrice: event.price }
         : null,
-      discountPercent: event.discountPercent,
+      detectedAt: event.seenAt,
       validUntil: event.validUntil,
     });
 
@@ -125,7 +139,7 @@ export class ProductNotificationService {
   }
 
   private findMatchingAlerts(
-    { productId, storeId, price }: PriceEventMessage,
+    { productId, storeId, price, alertId }: PriceEventMessage,
     discounted: boolean,
   ) {
     return this.db
@@ -147,6 +161,7 @@ export class ProductNotificationService {
       .where(
         and(
           eq(priceAlerts.productId, productId),
+          alertId ? eq(priceAlerts.id, alertId) : undefined,
           isNotNull(users.telegramChatId),
           or(
             discounted ? eq(priceAlerts.notifyOnAnyDrop, true) : undefined,

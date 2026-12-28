@@ -15,6 +15,10 @@ import { RedisSubscriberService } from './redis-subscriber.service';
           `redis://${process.env.REDIS_HOST ?? 'localhost'}:${process.env.REDIS_PORT ?? '6379'}`;
         const client = new Redis(redisUrl, {
           maxRetriesPerRequest: null,
+          // The cache is optional: without Redis a request must fail at once
+          // and go to the database, not wait.
+          enableOfflineQueue: false,
+          commandTimeout: 1000,
           retryStrategy(times) {
             return Math.min(times * 200, 2000);
           },

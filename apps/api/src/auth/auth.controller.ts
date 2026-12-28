@@ -9,6 +9,7 @@ import {
   Res,
   UnauthorizedException,
   UploadedFile,
+  UseFilters,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -18,7 +19,8 @@ import { basename, join } from 'path';
 import { unlink } from 'fs/promises';
 import type { Request, Response } from 'express';
 import { AuthService, OAUTH_EMAIL_TAKEN } from './auth.service';
-import { finishOAuthState } from './oauth-state';
+import { OAuthErrorFilter } from './oauth-error.filter';
+import { failedSignInUrl, finishOAuthState } from './oauth-state';
 import { avatarExtension, isImageFile } from './avatar-file';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GoogleAuthGuard } from './google-auth.guard';
@@ -48,6 +50,9 @@ interface LoginBody {
   password: string;
 }
 
+/** A request without a body: the service refuses the missing fields. */
+const NO_BODY = {} as RegisterBody;
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -57,6 +62,7 @@ export class AuthController {
   googleAuth() {}
 
   @Get('google/callback')
+  @UseFilters(OAuthErrorFilter)
   @UseGuards(GoogleAuthGuard)
   async googleCallback(@Req() req: Request, @Res() res: Response) {
     return this.handleOAuthCallback(req, res);
@@ -67,6 +73,7 @@ export class AuthController {
   githubAuth() {}
 
   @Get('github/callback')
+  @UseFilters(OAuthErrorFilter)
   @UseGuards(GithubAuthGuard)
   async githubCallback(@Req() req: Request, @Res() res: Response) {
     return this.handleOAuthCallback(req, res);
@@ -74,7 +81,7 @@ export class AuthController {
 
   @Post('register')
   async register(
-    @Body() body: RegisterBody,
+    @Body() body: RegisterBody = NO_BODY,
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = await this.authService.registerWithPassword(
@@ -87,7 +94,7 @@ export class AuthController {
 
   @Post('login')
   async login(
-    @Body() body: LoginBody,
+    @Body() body: LoginBody = NO_BODY,
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = await this.authService.validatePasswordLogin(
@@ -161,16 +168,10 @@ export class AuthController {
     return { accessToken };
   }
 
-  private redirectToLogin(res: Response, error: string) {
-    const loginUrl = new URL(`${process.env.FRONTEND_URL}/login`);
-    loginUrl.searchParams.set('error', error);
-    res.redirect(loginUrl.toString());
-  }
-
   private async handleOAuthCallback(req: Request, res: Response) {
     const returnTo = finishOAuthState(req, res);
     if (returnTo === null) {
-      return this.redirectToLogin(res, OAUTH_STATE_MISMATCH);
+      return res.redirect(failedSignInUrl(req, OAUTH_STATE_MISMATCH));
     }
 
     const profile = req.user as OAuthProfile;
@@ -179,7 +180,7 @@ export class AuthController {
       user = await this.authService.validateOAuthLogin(profile);
     } catch (err) {
       if (err instanceof ConflictException) {
-        return this.redirectToLogin(res, OAUTH_EMAIL_TAKEN);
+        return res.redirect(failedSignInUrl(req, OAUTH_EMAIL_TAKEN));
       }
       throw err;
     }

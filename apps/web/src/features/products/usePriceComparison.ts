@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getPriceComparison } from "./api";
-import type { Price } from "@/features/catalog/types";
+import type { Price, Product } from "@/features/catalog/types";
 import { subscribeGraphQL } from "@/lib/subscription-client";
 
 const PRICE_UPDATED_SUBSCRIPTION = `
@@ -38,6 +38,7 @@ const PRICE_UPDATED_SUBSCRIPTION = `
 `;
 
 interface UsePriceComparisonResult {
+  product: Product | null;
   prices: Price[];
   isLoading: boolean;
   error: string | null;
@@ -47,6 +48,7 @@ interface UsePriceComparisonResult {
 export function usePriceComparison(
   productId: string,
 ): UsePriceComparisonResult {
+  const [product, setProduct] = useState<Product | null>(null);
   const [prices, setPrices] = useState<Price[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,10 +60,14 @@ export function usePriceComparison(
     let isMounted = true;
     setIsLoading(true);
 
-    getPriceComparison(productId)
-      .then((data) => {
-        if (isMounted) setPrices(data);
-      })
+    const load = () =>
+      getPriceComparison(productId).then((data) => {
+        if (!isMounted) return;
+        setProduct(data.product);
+        setPrices(data.priceComparison);
+      });
+
+    load()
       .catch(() => {
         if (isMounted) {
           setError("Не вдалося завантажити ціни на цей товар.");
@@ -105,6 +111,8 @@ export function usePriceComparison(
           }
         }, 3000);
       },
+      // The prices on screen are still the best known ones if this fails.
+      () => void load().catch(() => undefined),
     );
 
     return () => {
@@ -113,5 +121,5 @@ export function usePriceComparison(
     };
   }, [productId]);
 
-  return { prices, isLoading, error, lastUpdatedStoreId };
+  return { product, prices, isLoading, error, lastUpdatedStoreId };
 }

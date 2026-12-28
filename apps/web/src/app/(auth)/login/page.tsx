@@ -2,19 +2,21 @@ import Link from "next/link";
 import { AuthCard } from "@/features/auth/components/AuthCard";
 import { CredentialsForm } from "@/features/auth/components/CredentialsForm";
 import { OAuthButtons } from "@/features/auth/components/OAuthButtons";
+import { withReturnTo } from "@/lib/return-path";
 
 const ERRORS: Record<string, string> = {
   account_exists:
     "Акаунт із цією поштою вже є. Увійдіть так, як реєструвалися.",
+  sign_in_failed: "Не вдалося увійти. Спробуйте ще раз або виберіть інший спосіб.",
   sign_in_expired: "Вхід тривав задовго або почався в іншому вікні. Спробуйте ще раз.",
 };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; returnTo?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, returnTo } = await searchParams;
 
   return (
     <AuthCard
@@ -24,7 +26,7 @@ export default async function LoginPage({
         <>
           Ще немає акаунта?{" "}
           <Link
-            href="/register"
+            href={withReturnTo("/register", returnTo)}
             className="text-ink underline underline-offset-4 hover:text-muted"
           >
             Зареєструватися

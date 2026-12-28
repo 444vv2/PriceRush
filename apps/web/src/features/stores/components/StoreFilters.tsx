@@ -46,17 +46,27 @@ export function StoreToolbar({
 }: FiltersProps & { chainName?: string; onOpenFilters: () => void }) {
   const sideCount = countSideFilters(filter);
   const [search, setSearch] = useState(filter.search ?? "");
-  // Follow the URL when it changes from outside (reset, back button).
-  const [urlSearch, setUrlSearch] = useState(filter.search);
-  if (filter.search !== urlSearch) {
-    setUrlSearch(filter.search);
-    setSearch(filter.search ?? "");
+  // Follow the URL when it changes from outside (reset, back button), but not
+  // when it catches up with this field: more may have been typed by then.
+  const [urlSearch, setUrlSearch] = useState(filter.search ?? "");
+  const [sentSearch, setSentSearch] = useState(urlSearch);
+  if ((filter.search ?? "") !== urlSearch) {
+    const next = filter.search ?? "";
+    setUrlSearch(next);
+    if (next !== sentSearch) {
+      setSentSearch(next);
+      setSearch(next);
+    }
   }
 
   // Query the API once typing pauses, not on every key.
   useEffect(() => {
-    if (search === (filter.search ?? "")) return;
-    const timer = setTimeout(() => update({ search }), SEARCH_DELAY_MS);
+    const next = search.trim();
+    if (next === (filter.search ?? "")) return;
+    const timer = setTimeout(() => {
+      setSentSearch(next);
+      update({ search: next });
+    }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [search, filter.search, update]);
 

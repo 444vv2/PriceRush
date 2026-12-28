@@ -1,6 +1,6 @@
 import { gql } from "graphql-request";
 import { graphqlClient } from "@/lib/graphql-client";
-import type { Price } from "@/features/catalog/types";
+import type { Price, Product } from "@/features/catalog/types";
 
 const PRICE_FIELDS = `
   id
@@ -29,6 +29,12 @@ const PRICE_FIELDS = `
 
 const PRICE_COMPARISON_QUERY = gql`
   query PriceComparison($productId: ID!) {
+    product(id: $productId) {
+      id
+      name
+      brand
+      imageUrl
+    }
     priceComparison(productId: $productId) {
       ${PRICE_FIELDS}
     }
@@ -36,6 +42,8 @@ const PRICE_COMPARISON_QUERY = gql`
 `;
 
 interface PriceComparisonResponse {
+  /** Known even when no chain sells the product now. */
+  product: Product | null;
   priceComparison: Price[];
 }
 
@@ -44,7 +52,7 @@ export async function getPriceComparison(productId: string) {
     PRICE_COMPARISON_QUERY,
     { productId },
   );
-  return data.priceComparison;
+  return data;
 }
 
 export async function getPriceComparisonBatch(

@@ -34,8 +34,11 @@ export interface PriceEventMessage {
   /** Price of one piece when at least bulkMinQuantity are bought. */
   bulkPrice?: string;
   bulkMinQuantity?: number;
-  discountPercent?: string;
   changeType: PriceChangeType;
   /** Last day of the promo, YYYY-MM-DD, when known. */
   validUntil?: string;
+  /** When a collection last saw the offer, ISO. */
+  seenAt?: string;
+  /** Only this alert is meant: its owner has just saved it. */
+  alertId?: string;
 }

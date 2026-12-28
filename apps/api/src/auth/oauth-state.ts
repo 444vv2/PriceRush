@@ -41,7 +41,20 @@ export function finishOAuthState(req: Request, res: Response): string | null {
   const expected = req.cookies?.[STATE_COOKIE];
   res.clearCookie(STATE_COOKIE, STATE_COOKIE_OPTIONS);
 
-  const [nonce, returnTo = ''] = String(req.query.state ?? '').split('.');
-  if (!expected || nonce !== expected) return null;
+  const [nonce] = String(req.query.state ?? '').split('.');
+  return expected && nonce === expected ? requestedPath(req) : null;
+}
+
+/** The page the visitor was going to. Only a path of this site, so a forged state does no harm. */
+function requestedPath(req: Request): string {
+  const [, returnTo = ''] = String(req.query.state ?? '').split('.');
   return safeReturnPath(Buffer.from(returnTo, 'base64url').toString('utf-8'));
+}
+
+/** The login page with the reason of the failure; it still leads to the page asked for. */
+export function failedSignInUrl(req: Request, error: string): string {
+  const url = new URL(`${process.env.FRONTEND_URL}/login`);
+  url.searchParams.set('error', error);
+  url.searchParams.set('returnTo', requestedPath(req));
+  return url.toString();
 }

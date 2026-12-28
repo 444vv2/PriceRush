@@ -2,8 +2,15 @@ import Link from "next/link";
 import { AuthCard } from "@/features/auth/components/AuthCard";
 import { CredentialsForm } from "@/features/auth/components/CredentialsForm";
 import { OAuthButtons } from "@/features/auth/components/OAuthButtons";
+import { withReturnTo } from "@/lib/return-path";
 
-export default function RegisterPage() {
+export default async function RegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ returnTo?: string }>;
+}) {
+  const { returnTo } = await searchParams;
+
   return (
     <AuthCard
       title="Реєстрація"
@@ -12,7 +19,7 @@ export default function RegisterPage() {
         <>
           Уже є акаунт?{" "}
           <Link
-            href="/login"
+            href={withReturnTo("/login", returnTo)}
             className="text-ink underline underline-offset-4 hover:text-muted"
           >
             Увійти

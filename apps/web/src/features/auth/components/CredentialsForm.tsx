@@ -45,7 +45,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
         />
       </FormField>
 
-      {formError && <p className="text-sm text-danger">{formError}</p>}
+      {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
 
       <Button type="submit" className="w-full" isLoading={isSubmitting}>
         {mode === 'register' ? 'Зареєструватися' : 'Увійти'}

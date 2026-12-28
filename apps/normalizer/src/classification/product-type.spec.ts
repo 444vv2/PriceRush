@@ -4,6 +4,15 @@ describe('classifyProduct', () => {
   it.each([
     ['Шоколад молочний Milka з цілим мигдалем 90г', 'sweets_snacks'],
     ['Сир «Комо» «Сметанковий» 50%, 100г', 'dairy_eggs'],
+    ['Крем-сир Philadelphia Original 175г', 'dairy_eggs'],
+    ['Крем-суп 17 г Reeva курячий з крутонами м/уп', 'grocery'],
+    ['Крем-десерт Elle&Vire шоколадний 3,2% стакан, 100г', 'sweets_snacks'],
+    ['Паста зубна 100мл Sensodyne Pronamel к/уп', 'personal_care'],
+    ['Паста томатна Чумак 70г', 'grocery'],
+    ['КВАСОЛЯ БІЛА Ж/Б 400Г', 'grocery'],
+    ['Квас Ярило хлібний 1,5л', 'drinks'],
+    ['Ікра з кабачків Ніжин 300г', 'grocery'],
+    ['Ікра лососева зерниста 100г', 'meat_fish'],
     ['Морозиво Рудь Цукрова вата 70г', 'frozen'],
     ['Гель для душу Nivea Creme Soft 750мл', 'personal_care'],
     ['Олія для масажу Mayur 120мл', 'personal_care'],
@@ -21,6 +30,7 @@ describe('classifyProduct', () => {
     ['Пюре 180 г Чудо-чадо Вітамінний салатик', 'baby'],
     ['Гор Класична 40% 0.25Л Козацька Рада', 'alcohol'],
     ['Джин Beefeater безалкогольний 0,7л', 'drinks'],
+    ['Пиво Спец Б/А Grapef Seth/Ril Ж/Б 0.5Л Garage', 'drinks'],
     ['Тарілка глибока MBM Home Blue 14 см KP-48, шт', 'home_holiday'],
     ['Фарба акрилова Оффтоп 12 кольорів GSB9515', 'home_holiday'],
     ['Пивo 0,48 л Львівськe Різдвянe тeмнe ж/б', 'alcohol'],
@@ -33,6 +43,18 @@ describe('classifyProduct', () => {
 
   it('prefers the zakaz.ua category over the title', () => {
     expect(classifyProduct('Lagavulin 16 YO', 'whiskey-metro')).toBe('alcohol');
+  });
+
+  it.each([
+    ['burger-and-hot-dog-buns-auchan', 'bakery'],
+    ['adult-diapers-metro', 'personal_care'],
+    ['whitener-for-clothes-auchan', 'household'],
+    ['seasoning-for-chicken-novus', 'grocery'],
+    ['chicken-eggs-metro', 'dairy_eggs'],
+    ['dog-food-metro', 'pets'],
+    ['diapers-novus', 'baby'],
+  ])('reads the category %s as %s', (category, type) => {
+    expect(classifyProduct('', category)).toBe(type);
   });
 
   it('ignores ATB promo slugs, which are not product types', () => {

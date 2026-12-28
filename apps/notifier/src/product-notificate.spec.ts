@@ -1,4 +1,6 @@
 import { NotificationMessageBuilder } from './notifications/notification-message.builder';
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { ProductNotificationService } from './product-notificate';
 
 const EVENT = {
@@ -19,13 +21,17 @@ const alert = (chatId: string, price: string | null = null) => ({
 
 /** Each select() resolves to the next result, in the order the service asks. */
 function setup(...results: object[][]) {
+  const wheres: SQL[] = [];
   const select = jest.fn(() => {
     const rows = Promise.resolve(results.shift() ?? []);
     const query = {
       from: () => query,
       innerJoin: () => query,
       leftJoin: () => query,
-      where: () => rows,
+      where: (condition: SQL) => {
+        wheres.push(condition);
+        return rows;
+      },
     };
     return query;
   });
@@ -45,7 +51,7 @@ function setup(...results: object[][]) {
     bot as never,
     new NotificationMessageBuilder(),
   );
-  return { select, saved, bot, service };
+  return { select, wheres, saved, bot, service };
 }
 
 describe('ProductNotificationService', () => {
@@ -132,6 +138,51 @@ describe('ProductNotificationService', () => {
     expect(html).toContain('Ціна від 2 шт');
     expect(html).toContain('Знижка на ваш товар');
     expect(saved).toEqual([expect.objectContaining({ price: '71.90' })]);
+  });
+
+  it('stays silent about a promo that ended before the event was read', async () => {
+    const { select, bot, service } = setup(
+      [alert('111')],
+      [{ name: 'Сир' }],
+      [{ name: 'АТБ' }],
+    );
+
+    await service.notifyOffer({ ...EVENT, validUntil: '2020-01-01' });
+    expect(select).not.toHaveBeenCalled();
+    expect(bot.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('stays silent about a price collected days ago, unless one alert asks', async () => {
+    const seenAt = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString();
+    const { select, bot, service } = setup(
+      [alert('111')],
+      [{ name: 'Сир' }],
+      [{ name: 'Сільпо' }],
+    );
+
+    await service.notifyOffer({ ...EVENT, seenAt });
+    expect(select).not.toHaveBeenCalled();
+
+    await service.notifyOffer({ ...EVENT, seenAt, alertId: 'alert-111' });
+    expect(bot.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops an undated offer for one alert once it is a week old', async () => {
+    const seenAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    const { select, service } = setup([alert('111')]);
+    await service.notifyOffer({
+      ...EVENT,
+      validUntil: undefined,
+      seenAt,
+      alertId: 'alert-111',
+    });
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it('asks for the one alert the event is meant for', async () => {
+    const { wheres, service } = setup([]);
+    await service.notifyOffer({ ...EVENT, alertId: 'alert-111' });
+    expect(new PgDialect().sqlToQuery(wheres[0]).params).toContain('alert-111');
   });
 
   it('stays silent about an offer already sent, keeping the lowest price', async () => {

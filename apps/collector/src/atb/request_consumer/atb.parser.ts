@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import { RawAtbProduct } from './atb.types';
+import { realIsoDate } from '../../crawling/date';
 import { lastPageNumber } from '../../crawling/pagination';
 import { parsePrice } from '../../crawling/price';
 import { absoluteUrl } from '../../crawling/url';
@@ -17,13 +18,12 @@ export function promoEndDate(text: string, today: Date): string | null {
 
   const day = Number(match[1]);
   const month = Number(match[2]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
 
   let year = today.getFullYear();
   const daysAhead = (new Date(year, month - 1, day).getTime() - today.getTime()) / DAY_MS;
   if (daysAhead < -31) year += 1;
   else if (daysAhead > 365 - 31) year -= 1;
-  return `${year}-${pad(month)}-${pad(day)}`;
+  return realIsoDate(`${year}-${pad(month)}-${pad(day)}`);
 }
 
 export class AtbParser {

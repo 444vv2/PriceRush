@@ -11,6 +11,7 @@ import { createHash, randomBytes } from 'crypto';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../db/drizzle.module';
+import { isUniqueViolation } from '../db/is-unique-violation';
 import * as schema from '@pricerush/shared-types';
 import {
   users,
@@ -21,6 +22,7 @@ import type { OAuthProfile } from './strategies/google.strategy';
 
 const SALT_ROUNDS = 10;
 export const OAUTH_EMAIL_TAKEN = 'account_exists';
+const EMAIL_TAKEN = 'An account with this email already exists.';
 const INVALID_LOGIN = 'Invalid email or password.';
 // Compared against when there is no password hash, so a login for an unknown
 // or OAuth-only email takes as long as one for a password account.
@@ -64,6 +66,16 @@ export class AuthService {
   ) {}
 
   async validateOAuthLogin(profile: OAuthProfile) {
+    try {
+      return await this.findOrCreateOAuthUser(profile);
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      // A parallel sign-in has just created the account: find it.
+      return this.findOrCreateOAuthUser(profile);
+    }
+  }
+
+  private async findOrCreateOAuthUser(profile: OAuthProfile) {
     const [existingAccount] = await this.db
       .select()
       .from(oauthAccounts)
@@ -131,7 +143,7 @@ export class AuthService {
     // Any existing account blocks registration. Setting a password on an
     // OAuth-only account here would hand it to whoever knows the email.
     if (existingUser) {
-      throw new ConflictException('An account with this email already exists.');
+      throw new ConflictException(EMAIL_TAKEN);
     }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
@@ -139,11 +151,19 @@ export class AuthService {
     const [user] = await this.db
       .insert(users)
       .values({ email: normalizeEmail(email), displayName, passwordHash })
-      .returning();
+      .returning()
+      .catch((error: unknown) => {
+        // A parallel registration passed the check above, too.
+        throw isUniqueViolation(error) ? new ConflictException(EMAIL_TAKEN) : error;
+      });
     return user;
   }
 
   async validatePasswordLogin(email: string, password: string) {
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      throw new UnauthorizedException(INVALID_LOGIN);
+    }
+
     // Several rows only for accounts made before emails were lower-cased
     // ("Ann@x.com" and "ann@x.com"); the password tells which one is meant.
     const candidates = await this.db

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
+import { ApiError } from "@/lib/api-client";
 import { API_URL } from "@/lib/api-url";
 import { uploadAvatar } from "../api";
 import type { CurrentUser } from "../types";
@@ -31,8 +32,13 @@ export function AvatarUploader({
     try {
       const result = await uploadAvatar(file);
       onUploaded(result.avatarUrl);
-    } catch {
-      setError("Не вдалося завантажити фото. Спробуйте пізніше.");
+    } catch (err) {
+      const isRefused = err instanceof ApiError && [400, 413].includes(err.status);
+      setError(
+        isRefused
+          ? "Це фото не підійде. Виберіть JPEG, PNG, WebP або GIF до 5 МБ."
+          : "Не вдалося завантажити фото. Спробуйте пізніше.",
+      );
     } finally {
       setIsUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -64,7 +70,7 @@ export function AvatarUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif"
         onChange={handleFileChange}
         className="hidden"
       />

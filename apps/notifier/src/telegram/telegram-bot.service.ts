@@ -9,18 +9,20 @@ import process from 'process';
 
 export interface SendMessageOptions {
   parse_mode?: 'HTML' | 'Markdown' | 'MarkdownV2';
-  disable_web_page_preview?: boolean;
 }
 
 export interface SendPhotoOptions {
   parse_mode?: 'HTML' | 'Markdown' | 'MarkdownV2';
 }
 
+const RESTART_DELAY_MS = 30_000;
+
 @Injectable()
 export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TelegramBotService.name);
   private bot: Bot | null = null;
   private pollingActive = false;
+  private isStopping = false;
 
   constructor() {
     const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -47,7 +49,7 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   startPolling(): void {
-    if (!this.bot || this.pollingActive) return;
+    if (!this.bot || this.pollingActive || this.isStopping) return;
 
     this.logger.log('Starting Telegram bot polling...');
     this.pollingActive = true;
@@ -60,10 +62,16 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
       })
       .finally(() => {
         this.pollingActive = false;
+        // The library gives up for good on errors like 409 (another bot was
+        // running on this token), and then /start would get no answer.
+        if (!this.isStopping) {
+          setTimeout(() => this.startPolling(), RESTART_DELAY_MS).unref();
+        }
       });
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.isStopping = true;
     if (this.bot && this.pollingActive) {
       this.logger.log('Stopping Telegram bot polling...');
       this.bot.stop();

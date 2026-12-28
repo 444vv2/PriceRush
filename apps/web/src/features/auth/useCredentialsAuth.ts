@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { returnPathFromUrl } from "@/lib/return-path";
 import {
   loginWithCredentials,
   registerWithCredentials,
@@ -19,6 +20,12 @@ const INITIAL_VALUES: CredentialsFormValues = {
   name: "",
   email: "",
   password: "",
+};
+
+/** The api answers in English, for developers. */
+const ERROR_TEXTS: Record<number, string> = {
+  401: "Неправильна пошта або пароль.",
+  409: "Акаунт із такою поштою вже є. Увійдіть або вкажіть іншу пошту.",
 };
 
 export function useCredentialsAuth(mode: Mode) {
@@ -47,13 +54,12 @@ export function useCredentialsAuth(mode: Mode) {
       } else {
         await loginWithCredentials(values);
       }
-      router.push("/dashboard");
+      router.push(returnPathFromUrl());
       router.refresh();
     } catch (error) {
       setFormError(
-        error instanceof AuthApiError
-          ? error.message
-          : "Щось пішло не так. Спробуйте ще раз.",
+        (error instanceof AuthApiError && ERROR_TEXTS[error.status]) ||
+          "Щось пішло не так. Спробуйте ще раз.",
       );
     } finally {
       setIsSubmitting(false);

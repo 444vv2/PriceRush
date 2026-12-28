@@ -114,6 +114,7 @@ type Query {
   myFavorites: [Product!]!
   priceComparison(productId: ID!): [Price!]!
   priceHistory(period: PriceHistoryPeriod!, productId: ID!): [PricePoint!]!
+  product(id: ID!): Product
   promoCalendar: [PromoDay!]!
   promosEndingOn(
     """YYYY-MM-DD"""

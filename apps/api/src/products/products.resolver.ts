@@ -1,4 +1,4 @@
-import { Args, Int, Query, Resolver } from '@nestjs/graphql';
+import { Args, ID, Int, Query, Resolver } from '@nestjs/graphql';
 import { Product } from './models/product.model';
 import { ProductsService } from './products.service';
  
@@ -12,6 +12,11 @@ export class ProductsResolver {
     @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
   ) {
     return this.productsService.search(query, limit);
+  }
+
+  @Query(() => Product, { name: 'product', nullable: true })
+  product(@Args('id', { type: () => ID }) id: string) {
+    return this.productsService.findOne(id);
   }
 }
  

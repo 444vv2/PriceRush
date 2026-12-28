@@ -1,3 +1,5 @@
+const MAX_PASSWORD_BYTES = 72; // the api refuses more; a Cyrillic letter takes two
+
 export function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
@@ -26,6 +28,9 @@ export function validateCredentials(
   }
   if (values.password.length < 8) {
     errors.password = "Щонайменше 8 символів";
+  }
+  if (mode === "register" && new TextEncoder().encode(values.password).length > MAX_PASSWORD_BYTES) {
+    errors.password = "Задовгий пароль: щонайбільше 72 латинські літери або 36 українських";
   }
 
   return errors;

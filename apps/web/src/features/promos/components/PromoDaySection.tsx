@@ -57,10 +57,10 @@ export function PromoDaySection({ date, count, storeIds, onShowAll }: PromoDaySe
           <Notice isError={Boolean(error)}>{error ?? "Завантаження…"}</Notice>
         </div>
       )}
-      {!onShowAll && !isLoading && hasMore && (
+      {(error || (!onShowAll && !isLoading && hasMore)) && (
         <div className="border-t border-line pt-4">
           <Button variant="outline" onClick={loadMore}>
-            Показати ще
+            {error ? "Спробувати ще раз" : "Показати ще"}
           </Button>
         </div>
       )}

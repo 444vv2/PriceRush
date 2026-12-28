@@ -1,8 +1,11 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service';
 
 const makeService = (db: object = {}) => new AuthService(db as never, {} as never);
+
+/** What Drizzle throws when a parallel request saved the same email first. */
+const uniqueViolation = Object.assign(new Error('Failed query'), { cause: { code: '23505' } });
 
 /** A select query that resolves to the given rows whatever is chained on it. */
 const selecting = (rows: object[]) => {
@@ -40,6 +43,22 @@ describe('AuthService', () => {
       expect(tx.insert).toHaveBeenCalledTimes(2);
       expect(db.insert).not.toHaveBeenCalled();
     });
+
+    it('signs in to the account a parallel sign-in has just created', async () => {
+      // No link and no such email at first; then the link and its user.
+      const found = [[], [], [{ userId: 'u1' }], [{ id: 'u1' }]];
+      const db = {
+        select: () => selecting(found.shift()!),
+        transaction: () => Promise.reject(uniqueViolation),
+      };
+      await expect(
+        makeService(db).validateOAuthLogin({
+          provider: 'google',
+          providerAccountId: 'g1',
+          email: 'ann@x.com',
+        }),
+      ).resolves.toEqual({ id: 'u1' });
+    });
   });
 
   describe('validatePasswordLogin', () => {
@@ -57,6 +76,16 @@ describe('AuthService', () => {
       ['password-b', 'second'],
     ])('finds the account %s belongs to among same-email rows', async (password, id) => {
       await expect(service.validatePasswordLogin('ann@x.com', password)).resolves.toMatchObject({ id });
+    });
+
+    it.each([
+      [undefined, undefined],
+      ['ann@x.com', undefined],
+      [{}, 'password-a'],
+    ])('refuses a malformed body: %p, %p', async (email, password) => {
+      await expect(service.validatePasswordLogin(email as never, password as never)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
     });
 
     it('refuses a password no row has', async () => {
@@ -79,6 +108,16 @@ describe('AuthService', () => {
       await expect(
         makeService().registerWithPassword(email as string, password as string, 'Ann'),
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('answers 409 when a parallel registration took the email', async () => {
+      const db = {
+        select: () => selecting([]),
+        insert: () => ({ values: () => ({ returning: () => Promise.reject(uniqueViolation) }) }),
+      };
+      await expect(
+        makeService(db).registerWithPassword('ann@x.com', 'long-enough', 'Ann'),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 });

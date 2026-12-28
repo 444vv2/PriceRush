@@ -8,16 +8,19 @@ import type { Price } from "@/features/catalog/types";
 
 interface UseCartPricesResult {
   summaries: ReturnType<typeof buildStoreSummaries>;
+  /** No prices to show yet. */
   isLoading: boolean;
+  /** Not a single price could be loaded. */
   error: string | null;
+  /** Why this product has no price: it is loading or failed to. Null when the answer is known. */
+  priceNote: (productId: string) => string | null;
 }
 
 export function useCartPrices(items: CartItem[]): UseCartPricesResult {
   const [pricesByProduct, setPricesByProduct] = useState<
     Record<string, Price[]>
   >({});
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
 
   const productIds = useMemo(
     () => items.map((item) => item.productId),
@@ -25,25 +28,19 @@ export function useCartPrices(items: CartItem[]): UseCartPricesResult {
   );
   const productIdsKey = productIds.join(",");
 
+  // Only a new product needs a request; the prices of the others are here.
   useEffect(() => {
-    if (productIds.length === 0) {
-      setPricesByProduct({});
-      setIsLoading(false);
-      return;
-    }
+    setHasFailed(false);
+    const missingIds = productIds.filter((id) => !(id in pricesByProduct));
+    if (missingIds.length === 0) return;
 
     let isMounted = true;
-    setIsLoading(true);
-
-    getPriceComparisonBatch(productIds)
-      .then((data: Record<string, Price[]>) => {
-        if (isMounted) setPricesByProduct(data);
+    getPriceComparisonBatch(missingIds)
+      .then((data) => {
+        if (isMounted) setPricesByProduct((prev) => ({ ...prev, ...data }));
       })
       .catch(() => {
-        if (isMounted) setError("Не вдалося завантажити ціни для кошика.");
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (isMounted) setHasFailed(true);
       });
 
     return () => {
@@ -56,5 +53,20 @@ export function useCartPrices(items: CartItem[]): UseCartPricesResult {
     [items, pricesByProduct],
   );
 
-  return { summaries, isLoading, error };
+  // One known price is enough to keep the page: replacing it with a notice
+  // would lose the scroll position and close a dialog open in it.
+  const hasNothing =
+    productIds.length > 0 && productIds.every((id) => !(id in pricesByProduct));
+
+  return {
+    summaries,
+    isLoading: hasNothing && !hasFailed,
+    error: hasNothing && hasFailed ? "Не вдалося завантажити ціни для кошика." : null,
+    priceNote: (productId) => {
+      if (productId in pricesByProduct) return null;
+      return hasFailed
+        ? "Не вдалося завантажити ціну. Оновіть сторінку."
+        : "Завантажуємо ціну…";
+    },
+  };
 }

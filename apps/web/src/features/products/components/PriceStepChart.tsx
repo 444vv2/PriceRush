@@ -57,7 +57,8 @@ export function PriceStepChart({ points }: { points: PricePoint[] }) {
   );
 }
 
+// The api sends midnight in Kyiv, which is the day before further west.
 const formatDate = (date: string) =>
-  new Date(date).toLocaleDateString("uk-UA", { day: "numeric", month: "long" });
+  new Date(date).toLocaleDateString("uk-UA", { day: "numeric", month: "long", timeZone: "Europe/Kyiv" });
 
 const endOfToday = () => new Date().setHours(24, 0, 0, 0);

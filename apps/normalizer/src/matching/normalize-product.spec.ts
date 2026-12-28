@@ -19,6 +19,12 @@ describe('normalizeProduct', () => {
       expect(result.weightGrams).toBe(160);
     });
 
+    it('reads "гр" as grams', async () => {
+      mockedExtractBrand.mockResolvedValue(null);
+      const result = await normalizeProduct('Вареники 400 гр Своя Лінія');
+      expect(result.weightGrams).toBe(400);
+    });
+
     it('extracts kilograms and converts to grams', async () => {
       mockedExtractBrand.mockResolvedValue(null);
       const result = await normalizeProduct('Сир твердий 1 кг');

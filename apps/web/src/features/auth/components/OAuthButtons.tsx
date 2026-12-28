@@ -2,8 +2,8 @@
 
 import { Button } from "@/components/ui/Button";
 import { IconGoogle, IconGithub } from "@/components/ui/icons";
-import { OAUTH_PROVIDERS, type OAuthProviderId } from "../auth.config";
-import { useOAuthRedirect } from "../useOAuthRedirect";
+import { returnPathFromUrl } from "@/lib/return-path";
+import { getOAuthUrl, OAUTH_PROVIDERS, type OAuthProviderId } from "../auth.config";
 
 const ICONS: Record<OAuthProviderId, typeof IconGoogle> = {
   google: IconGoogle,
@@ -11,8 +11,6 @@ const ICONS: Record<OAuthProviderId, typeof IconGoogle> = {
 };
 
 export function OAuthButtons() {
-  const { startOAuth, pendingProvider } = useOAuthRedirect();
-
   return (
     <div className="flex flex-col gap-2">
       {OAUTH_PROVIDERS.map(({ id, label }) => {
@@ -23,8 +21,8 @@ export function OAuthButtons() {
             type="button"
             variant="outline"
             className="w-full"
-            isLoading={pendingProvider === id}
-            onClick={() => startOAuth(id)}
+            // No spinner: the Back button would bring the page back with it still on.
+            onClick={() => window.location.assign(getOAuthUrl(id, returnPathFromUrl()))}
           >
             <Icon aria-hidden="true" className="h-5 w-5" />
             Продовжити з {label}
