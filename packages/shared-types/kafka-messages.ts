@@ -34,7 +34,6 @@ export interface PriceEventMessage {
   /** Price of one piece when at least bulkMinQuantity are bought. */
   bulkPrice?: string;
   bulkMinQuantity?: number;
-  discountPercent?: string;
   changeType: PriceChangeType;
   /** Last day of the promo, YYYY-MM-DD, when known. */
   validUntil?: string;

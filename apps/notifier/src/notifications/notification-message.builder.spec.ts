@@ -48,10 +48,8 @@ describe('NotificationMessageBuilder', () => {
         storeName: 'Сільпо',
         newPrice: '38.50',
         oldPrice: '48.90',
-        discountPercent: '21',
         detectedAt: '2026-09-09T18:00:00.000Z',
         validUntil: '2026-09-16',
-        sourceUrl: 'https://silpo.ua/product/12345',
       });
 
       expect(message).toContain('🔥 <b>Знижка на ваш товар!</b>');
@@ -64,10 +62,9 @@ describe('NotificationMessageBuilder', () => {
       );
       expect(message).toContain('⏱ <b>Зафіксовано:</b>');
       expect(message).toContain('⏳ <b>Акція діє до:</b> 16.09.2026');
-      expect(message).toContain('href="https://silpo.ua/product/12345"');
     });
 
-    it('should auto-calculate discount percent if not provided explicitly', () => {
+    it('should calculate the discount percent', () => {
       const message = builder.buildDiscount({
         productName: 'Шоколад Roshen',
         storeName: 'АТБ',

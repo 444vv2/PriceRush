@@ -5,13 +5,11 @@ export interface DiscountMessageData {
   storeName: string;
   newPrice: string | number;
   oldPrice?: string | number | null;
-  discountPercent?: string | number | null;
   /** Set when newPrice takes at least minQuantity pieces; one costs singlePrice. */
   bulk?: { minQuantity: number; singlePrice: string } | null;
   detectedAt?: string | Date;
   /** YYYY-MM-DD */
   validUntil?: string | null;
-  sourceUrl?: string | null;
 }
 
 export function escapeHtml(str: string): string {
@@ -61,13 +59,7 @@ export function buildDiscountHtmlMessage(data: DiscountMessageData): string {
         ? data.oldPrice
         : parseFloat(String(data.oldPrice));
 
-    let discountPct =
-      data.discountPercent != null
-        ? Math.round(Number(data.discountPercent))
-        : null;
-    if (discountPct == null && !isNaN(newPriceNum) && !isNaN(oldPriceNum)) {
-      discountPct = calculateDiscountPercent(newPriceNum, oldPriceNum);
-    }
+    const discountPct = calculateDiscountPercent(newPriceNum, oldPriceNum);
 
     const discountBadge =
       discountPct != null ? ` <b>(-${discountPct}%)</b>` : '';
@@ -104,13 +96,6 @@ export function buildDiscountHtmlMessage(data: DiscountMessageData): string {
 
   if (data.validUntil) {
     lines.push(`⏳ <b>Акція діє до:</b> ${formatDay(data.validUntil)}`);
-  }
-
-  if (data.sourceUrl) {
-    lines.push(
-      '',
-      `🔗 <a href="${escapeHtml(data.sourceUrl)}">Переглянути пропозицію</a>`,
-    );
   }
 
   return lines.join('\n');

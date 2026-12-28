@@ -9,7 +9,6 @@ import process from 'process';
 
 export interface SendMessageOptions {
   parse_mode?: 'HTML' | 'Markdown' | 'MarkdownV2';
-  disable_web_page_preview?: boolean;
 }
 
 export interface SendPhotoOptions {

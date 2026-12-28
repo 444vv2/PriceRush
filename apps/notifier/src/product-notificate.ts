@@ -86,7 +86,6 @@ export class ProductNotificationService {
       bulk: event.bulkMinQuantity
         ? { minQuantity: event.bulkMinQuantity, singlePrice: event.price }
         : null,
-      discountPercent: event.discountPercent,
       validUntil: event.validUntil,
     });
 

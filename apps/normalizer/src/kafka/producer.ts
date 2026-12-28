@@ -34,10 +34,3 @@ export async function publishPriceEvent(
     ],
   });
 }
-
-export async function disconnectProducer(): Promise<void> {
-  if (connected) {
-    await producer.disconnect();
-    connected = false;
-  }
-}
