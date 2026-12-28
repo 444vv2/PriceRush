@@ -39,4 +39,6 @@ export interface PriceEventMessage {
   validUntil?: string;
   /** When a collection last saw the offer, ISO. */
   seenAt?: string;
+  /** Only this alert is meant: its owner has just saved it. */
+  alertId?: string;
 }

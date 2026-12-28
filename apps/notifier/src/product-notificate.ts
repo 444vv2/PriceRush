@@ -45,8 +45,10 @@ export class ProductNotificationService {
     event: PriceEventMessage,
   ): Promise<NotificationDispatchResult> {
     const result = { successful: 0, failed: 0 };
-    // Events wait in Kafka while a service is down, so a promo may be over by now.
-    if (isOver(event.validUntil) || isOutdated(event.seenAt)) return result;
+    // Events wait in Kafka while a service is down, so a promo may be over by
+    // now. For a just saved alert the api has already picked current offers.
+    if (isOver(event.validUntil)) return result;
+    if (!event.alertId && isOutdated(event.seenAt)) return result;
 
     // An offer "from 2 pieces" counts as the promo; the message states the condition.
     const price = event.bulkPrice ?? event.price;
@@ -132,7 +134,7 @@ export class ProductNotificationService {
   }
 
   private findMatchingAlerts(
-    { productId, storeId, price }: PriceEventMessage,
+    { productId, storeId, price, alertId }: PriceEventMessage,
     discounted: boolean,
   ) {
     return this.db
@@ -154,6 +156,7 @@ export class ProductNotificationService {
       .where(
         and(
           eq(priceAlerts.productId, productId),
+          alertId ? eq(priceAlerts.id, alertId) : undefined,
           isNotNull(users.telegramChatId),
           or(
             discounted ? eq(priceAlerts.notifyOnAnyDrop, true) : undefined,

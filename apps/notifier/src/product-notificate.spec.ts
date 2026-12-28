@@ -1,4 +1,6 @@
 import { NotificationMessageBuilder } from './notifications/notification-message.builder';
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { ProductNotificationService } from './product-notificate';
 
 const EVENT = {
@@ -19,13 +21,17 @@ const alert = (chatId: string, price: string | null = null) => ({
 
 /** Each select() resolves to the next result, in the order the service asks. */
 function setup(...results: object[][]) {
+  const wheres: SQL[] = [];
   const select = jest.fn(() => {
     const rows = Promise.resolve(results.shift() ?? []);
     const query = {
       from: () => query,
       innerJoin: () => query,
       leftJoin: () => query,
-      where: () => rows,
+      where: (condition: SQL) => {
+        wheres.push(condition);
+        return rows;
+      },
     };
     return query;
   });
@@ -45,7 +51,7 @@ function setup(...results: object[][]) {
     bot as never,
     new NotificationMessageBuilder(),
   );
-  return { select, saved, bot, service };
+  return { select, wheres, saved, bot, service };
 }
 
 describe('ProductNotificationService', () => {
@@ -146,7 +152,7 @@ describe('ProductNotificationService', () => {
     expect(bot.sendMessage).not.toHaveBeenCalled();
   });
 
-  it('stays silent about a price collected days ago', async () => {
+  it('stays silent about a price collected days ago, unless one alert asks', async () => {
     const seenAt = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString();
     const { select, bot, service } = setup(
       [alert('111')],
@@ -156,7 +162,15 @@ describe('ProductNotificationService', () => {
 
     await service.notifyOffer({ ...EVENT, seenAt });
     expect(select).not.toHaveBeenCalled();
-    expect(bot.sendMessage).not.toHaveBeenCalled();
+
+    await service.notifyOffer({ ...EVENT, seenAt, alertId: 'alert-111' });
+    expect(bot.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the one alert the event is meant for', async () => {
+    const { wheres, service } = setup([]);
+    await service.notifyOffer({ ...EVENT, alertId: 'alert-111' });
+    expect(new PgDialect().sqlToQuery(wheres[0]).params).toContain('alert-111');
   });
 
   it('stays silent about an offer already sent, keeping the lowest price', async () => {

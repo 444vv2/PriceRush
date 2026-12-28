@@ -43,6 +43,53 @@ describe('PriceAlertsService', () => {
   });
 });
 
+describe('PriceAlertsService saving an alert', () => {
+  const setup = () => {
+    const done: string[] = [];
+    const db = {
+      select: () => ({ from: () => ({ where: () => [] }) }),
+      delete: () => ({ where: () => Promise.resolve(done.push('forget')) }),
+      insert: () => ({
+        values: () => ({
+          onConflictDoUpdate: () => ({
+            returning: () => {
+              done.push('save');
+              return Promise.resolve([{ id: 'a1' }]);
+            },
+          }),
+        }),
+      }),
+    };
+    const seen = new Date();
+    const offer = { storeId: 's1', price: '29.00', validUntil: null, collectedAt: seen, lastSeenAt: null };
+    const kafka = { publishPriceEvents: jest.fn() };
+    const service = new PriceAlertsService(
+      db as never,
+      { findOne: () => Promise.resolve({ id: 'p1' }) } as never,
+      { findByProduct: () => Promise.resolve([offer]) } as never,
+      kafka as never,
+    );
+    return { done, kafka, seen, service };
+  };
+
+  it('sends current offers to this alert only, with the time they were seen', async () => {
+    const { done, kafka, seen, service } = setup();
+    await service.save('u1', 'p1', '30', false);
+    await new Promise(setImmediate);
+
+    expect(done).toEqual(['forget', 'save']);
+    expect(kafka.publishPriceEvents).toHaveBeenCalledWith([
+      expect.objectContaining({ alertId: 'a1', seenAt: seen.toISOString() }),
+    ]);
+  });
+
+  it('does not wait for Kafka', async () => {
+    const { kafka, service } = setup();
+    kafka.publishPriceEvents.mockReturnValue(new Promise(() => {}));
+    expect(await service.save('u1', 'p1', '30', false)).toMatchObject({ id: 'a1' });
+  });
+});
+
 describe('PriceAlertsResolver', () => {
   it.each([
     [undefined, undefined, null, true],
