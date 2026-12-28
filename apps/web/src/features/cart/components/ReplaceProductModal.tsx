@@ -16,6 +16,7 @@ const MIN_QUERY_LENGTH = 2;
 
 export function ReplaceProductModal({ onSelect, onClose }: ReplaceProductModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const pressedOutside = useRef(false);
   const [query, setQuery] = useState("");
   const { results, isLoading, hasFailed } = useProductSearch(query);
   const isTooShort = query.trim().length < MIN_QUERY_LENGTH;
@@ -31,7 +32,13 @@ export function ReplaceProductModal({ onSelect, onClose }: ReplaceProductModalPr
       ref={dialogRef}
       aria-label="Заміна товару"
       onCancel={onClose}
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      // The press must begin outside too: selecting text may end there.
+      onMouseDown={(event) => {
+        pressedOutside.current = event.target === event.currentTarget;
+      }}
+      onClick={(event) =>
+        pressedOutside.current && event.target === event.currentTarget && onClose()
+      }
       className="mx-auto mt-24 w-[calc(100%-2rem)] max-w-lg rounded-xl bg-panel p-0 text-ink backdrop:bg-black/60"
     >
       <div className="space-y-3 p-4 sm:p-5">
