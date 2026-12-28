@@ -1,19 +1,6 @@
 import type { RawPriceMessage } from '@pricerush/shared-types';
 import type { RawSilpoProduct } from './silpo.types';
 
-/**
- * One message per name, the cheapest. Silpo sells different items under one title
- * and gives no barcode, so later they would be one product with two prices.
- */
-export function cheapestPerName(messages: RawPriceMessage[]): RawPriceMessage[] {
-  const byName = new Map<string, RawPriceMessage>();
-  for (const message of messages) {
-    const seen = byName.get(message.rawName);
-    if (!seen || Number(message.price) < Number(seen.price)) byName.set(message.rawName, message);
-  }
-  return [...byName.values()];
-}
-
 export function toRawPriceMessage(
   item: RawSilpoProduct,
   storeChain: string,

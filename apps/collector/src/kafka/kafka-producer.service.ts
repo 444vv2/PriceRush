@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Kafka, Producer } from 'kafkajs';
 import { KAFKA_TOPICS } from '@pricerush/shared-types';
 import type { RawPriceMessage } from '@pricerush/shared-types';
+import { onePricePerName } from './one-price-per-name';
 
 const PUBLISH_CHUNK_SIZE = 500;
 
@@ -26,7 +27,9 @@ export class KafkaProducerService implements OnModuleDestroy {
     }
   }
 
-  async publishRawPrices(messages: RawPriceMessage[]): Promise<void> {
+  /** Takes everything one collection of a chain has found. */
+  async publishRawPrices(collected: RawPriceMessage[]): Promise<void> {
+    const messages = onePricePerName(collected);
     await this.ensureConnected();
 
     // One send per chunk keeps each record batch under the broker's 1 MB limit.
