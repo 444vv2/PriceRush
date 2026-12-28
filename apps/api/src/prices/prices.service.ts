@@ -42,7 +42,9 @@ const newestFirst = [desc(prices.collectedAt), desc(prices.id)];
 
 const todayInKyiv = sql`(now() at time zone 'Europe/Kyiv')::date`;
 
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+/** % and _ match themselves; any apostrophe matches any other ("м'ясо", "м’ясо"). */
+const likePattern = (text: string) =>
+  text.replace(/[\\%_]/g, (c) => `\\${c}`).replace(/['’‘ʼ`´]/g, '_');
 
 const isDefaultFilter = (f: StoreDiscountsFilter) =>
   !f.search?.trim() &&
@@ -169,7 +171,7 @@ export class PricesService {
     const conditions: (SQL | undefined)[] = [this.currentPromos(storeId)];
 
     for (const word of searchWords(filter.search ?? '')) {
-      conditions.push(ilike(products.canonicalName, `%${escapeLike(word)}%`));
+      conditions.push(ilike(products.canonicalName, `%${likePattern(word)}%`));
     }
     const types = (filter.types ?? []).filter((t) =>
       (PRODUCT_TYPES as readonly string[]).includes(t),
