@@ -1,7 +1,7 @@
 /** Labels for PRODUCT_TYPES (packages/shared-types), in display order. */
 export const PRODUCT_TYPE_LABELS: Record<string, string> = {
   produce: "Овочі й фрукти",
-  meat_fish: "М'ясо й риба",
+  meat_fish: "М’ясо й риба",
   dairy_eggs: "Молочне та яйця",
   bakery: "Хліб і випічка",
   grocery: "Бакалія",
