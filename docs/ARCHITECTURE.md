@@ -49,7 +49,7 @@ sequenceDiagram
 | Kafka `raw-prices` | collector | normalizer (`normalizer-group`, з початку топіка) | `storeChain:barcode` або `storeChain:rawName` |
 | Kafka `price-events` | normalizer; api, коли зберігають сповіщення | notifier (`notifier-group`, лише нові) | `storeId:productId` |
 | Redis pub/sub `prices:updates` | normalizer | api | — |
-| Redis `cache:top-discounts:{storeId}` | api | api | живе 15 хвилин |
+| Redis `cache:top-discounts:{storeId}` | api | api | живе 15 хвилин, але не довше ніж до півночі за Києвом: тоді закінчуються акції |
 | Redis `cache:promo-calendar` | api | api | живе 5 хвилин |
 
 Типи повідомлень: [kafka-messages.ts](../packages/shared-types/kafka-messages.ts) і [redis-channels.ts](../packages/shared-types/redis-channels.ts). Назви топіків беруться з `KAFKA_TOPICS`, а не пишуться рядками. Топіки створюються автоматично, з однією партицією.
@@ -125,6 +125,8 @@ sequenceDiagram
 - Браузер звертається до api лише через `/api/*` на адресі сайту: Next передає ці запити далі. Тому сайт працює й з телефона.
 - Після входу через провайдера токен не потрапляє в адресу: сайт отримує його запитом на `/auth/refresh`.
 - Вхід через провайдера захищений параметром `state`, прив'язаним до браузера.
+- Api приймає лише JSON, а не звичайні HTML-форми: інакше чужий сайт міг би ввійти відвідувачем в акаунт нападника.
+- Неочікувана помилка GraphQL приходить як `Internal server error`, а SQL і стек лишаються в лозі api.
 - Скасований або невдалий вхід через провайдера повертає на `/login` з поясненням.
 - `JWT_SECRET` і `JWT_REFRESH_SECRET` мають бути різними, інакше api не запуститься.
 - Акаунти з однаковою поштою автоматично **не об'єднуються**: інакше чужу пошту можна було б використати для входу в чужий акаунт.
