@@ -13,7 +13,7 @@ export function SearchBar() {
   const [query, setQuery] = useState("");
   const [isFocused, setIsFocused] = useState(false);
 
-  const { results, isLoading } = useProductSearch(query);
+  const { results, isLoading, hasFailed } = useProductSearch(query);
   const isDropdownOpen = isFocused && query.trim().length >= MIN_QUERY_LENGTH;
 
   const handleSelectProduct = (productId: string) => {
@@ -50,6 +50,7 @@ export function SearchBar() {
         <SearchResultsDropdown
           results={results}
           isLoading={isLoading}
+          hasFailed={hasFailed}
           onSelect={handleSelectProduct}
         />
       )}

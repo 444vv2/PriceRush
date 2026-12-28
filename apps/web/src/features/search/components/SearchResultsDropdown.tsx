@@ -2,16 +2,19 @@ import type { ProductWithLowestPrice } from "@/features/catalog/types";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { formatPrice } from "@/lib/format";
 import { SEARCH_LIMIT } from "../api";
+import { SEARCH_FAILED } from "../useProductSearch";
 
 interface SearchResultsDropdownProps {
   results: ProductWithLowestPrice[];
   isLoading: boolean;
+  hasFailed: boolean;
   onSelect: (productId: string) => void;
 }
 
 export function SearchResultsDropdown({
   results,
   isLoading,
+  hasFailed,
   onSelect,
 }: SearchResultsDropdownProps) {
   return (
@@ -24,7 +27,7 @@ export function SearchResultsDropdown({
       {isLoading && <p className="px-4 py-3 text-muted">Шукаємо…</p>}
 
       {!isLoading && results.length === 0 && (
-        <p className="px-4 py-3 text-muted">Нічого не знайдено</p>
+        <p className="px-4 py-3 text-muted">{hasFailed ? SEARCH_FAILED : "Нічого не знайдено"}</p>
       )}
 
       {!isLoading &&

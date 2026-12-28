@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { SEARCH_LIMIT } from "@/features/search/api";
-import { useProductSearch } from "@/features/search/useProductSearch";
+import { SEARCH_FAILED, useProductSearch } from "@/features/search/useProductSearch";
 import { formatPrice } from "@/lib/format";
 
 interface ReplaceProductModalProps {
@@ -17,7 +17,7 @@ const MIN_QUERY_LENGTH = 2;
 export function ReplaceProductModal({ onSelect, onClose }: ReplaceProductModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
-  const { results, isLoading } = useProductSearch(query);
+  const { results, isLoading, hasFailed } = useProductSearch(query);
   const isTooShort = query.trim().length < MIN_QUERY_LENGTH;
 
   useEffect(() => {
@@ -49,7 +49,9 @@ export function ReplaceProductModal({ onSelect, onClose }: ReplaceProductModalPr
           {isTooShort && <p className="px-5 py-2 text-muted">Введіть щонайменше {MIN_QUERY_LENGTH} літери</p>}
           {isLoading && <p className="px-5 py-2 text-muted">Шукаємо…</p>}
           {!isLoading && !isTooShort && results.length === 0 && (
-            <p className="px-5 py-2 text-muted">За запитом «{query}» нічого не знайдено</p>
+            <p className="px-5 py-2 text-muted">
+              {hasFailed ? SEARCH_FAILED : `За запитом «${query}» нічого не знайдено`}
+            </p>
           )}
           {!isLoading &&
             results.map((product) => (
