@@ -66,8 +66,9 @@ export class CartService {
   async replaceProduct(userId: string, cartItemId: string, productId: string) {
     return this.db.transaction(async (tx) => {
       // Two tabs replacing at once would lock each other's lines in turn (deadlock)
-      // or both insert the same product, so changes of one cart take turns.
-      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+      // or both insert the same product, so changes of one cart take turns. A plain
+      // "update" lock would also stop addItem at its check that the user exists.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
 
       const [item] = await tx
         .select()
