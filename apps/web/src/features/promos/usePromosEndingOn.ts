@@ -1,20 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getKept, keep } from "@/lib/kept";
 import { getPromosEndingOn } from "./api";
 import type { Price } from "@/features/catalog/types";
 
 /** Promos of one day, page by page. A new day or store list needs a new `key` on the component. */
 export function usePromosEndingOn(date: string, storeIds: string[], pageSize: number) {
-  const [page, setPage] = useState(1);
-  const [items, setItems] = useState<Price[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loadedPage, setLoadedPage] = useState(0);
+  const storeIdsKey = storeIds.join(",");
+  const keptKey = `ending|${date}|${storeIdsKey}|${pageSize}`;
+  const [kept] = useState(() => getKept<{ items: Price[]; total: number; page: number }>(keptKey));
+  const isRestored = useRef(kept !== null);
+  const [page, setPage] = useState(kept?.page ?? 1);
+  const [items, setItems] = useState<Price[]>(kept?.items ?? []);
+  const [total, setTotal] = useState(kept?.total ?? 0);
+  const [loadedPage, setLoadedPage] = useState(kept?.page ?? 0);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const storeIdsKey = storeIds.join(",");
 
   useEffect(() => {
+    // What was only shown again is not kept anew, or old prices would never expire.
+    if (loadedPage > 0 && items !== kept?.items) keep(keptKey, { items, total, page: loadedPage });
+  }, [kept, keptKey, items, total, loadedPage]);
+
+  useEffect(() => {
+    // Back from a product: these pages are here already.
+    if (isRestored.current) {
+      isRestored.current = false;
+      return;
+    }
     let isMounted = true;
     getPromosEndingOn(date, storeIdsKey.split(","), page, pageSize)
       .then((data) => {

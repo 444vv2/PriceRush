@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { toIsoDay } from "@/lib/format";
+import { getKept, keep } from "@/lib/kept";
 import { getPromoCalendar, type PromoDay } from "./api";
 
 const DAY_CHECK_MS = 60_000;
+const KEPT_KEY = "promo-calendar";
 
 export function usePromoCalendar() {
-  const [calendar, setCalendar] = useState<PromoDay[] | null>(null);
+  const [calendar, setCalendar] = useState(() => getKept<PromoDay[]>(KEPT_KEY));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -23,6 +25,7 @@ export function usePromoCalendar() {
           if (!isMounted) return;
           loadedDay = today;
           setCalendar(data);
+          keep(KEPT_KEY, data);
         })
         .catch(() => {
           if (isMounted) setError("Не вдалося завантажити акції. Оновіть сторінку.");

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getStoreDiscounts, type StoreDiscountsFilter } from "./api";
 import type { Price } from "@/features/catalog/types";
+import { getKept, keep } from "@/lib/kept";
 import { subscribeGraphQL } from "@/lib/subscription-client";
 
 const STORE_DISCOUNT_ADDED_SUBSCRIPTION = `
@@ -39,6 +40,11 @@ const STORE_DISCOUNT_ADDED_SUBSCRIPTION = `
 
 const PAGE_SIZE = 20;
 
+interface DiscountList {
+  items: Price[];
+  total: number;
+}
+
 interface UseStoreDiscountsResult {
   items: Price[];
   total: number;
@@ -57,24 +63,37 @@ export function useStoreDiscounts(
   isFiltered = false,
 ): UseStoreDiscountsResult {
   const filterKey = JSON.stringify(filter);
+  const keptKey = `store|${storeId}|${filterKey}`;
+  const [kept] = useState(() => getKept<DiscountList & { page: number }>(keptKey));
+  const isRestored = useRef(kept !== null);
   // Pages loaded so far; a new filter starts again from page 1.
-  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  const [pageState, setPageState] = useState({ key: filterKey, page: kept?.page ?? 1 });
   if (pageState.key !== filterKey) setPageState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
-  const [{ items, total }, setList] = useState<{ items: Price[]; total: number }>({
-    items: [],
-    total: 0,
+  const [{ items, total }, setList] = useState<DiscountList>({
+    items: kept?.items ?? [],
+    total: kept?.total ?? 0,
   });
 
   // Loading = the response for the current request has not arrived yet.
   const requestKey = `${storeId}|${filterKey}|${page}`;
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState(kept ? requestKey : null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const isLoading = loadedKey !== requestKey && failedKey !== requestKey;
   const error = failedKey === requestKey ? "Не вдалося завантажити акції цієї мережі." : null;
 
   useEffect(() => {
+    // What was only shown again is not kept anew, or old prices would never expire.
+    if (loadedKey === requestKey && items !== kept?.items) keep(keptKey, { items, total, page });
+  }, [kept, loadedKey, requestKey, keptKey, items, total, page]);
+
+  useEffect(() => {
+    // Back from a product: these pages are here already.
+    if (isRestored.current) {
+      isRestored.current = false;
+      return;
+    }
     let isMounted = true;
 
     getStoreDiscounts(storeId, page, PAGE_SIZE, JSON.parse(filterKey))
