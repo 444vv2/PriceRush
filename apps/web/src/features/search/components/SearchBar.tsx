@@ -25,8 +25,8 @@ export function SearchBar() {
 
   return (
     <div className="relative min-w-0 flex-1">
-      <label className="flex h-12 items-center gap-2.5 rounded-full bg-panel px-4 focus-within:outline-2 focus-within:outline-accent sm:px-[18px]">
-        <SearchIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
+      <label className="flex h-11 items-center gap-3 rounded-lg bg-panel px-4 focus-within:outline-2 focus-within:outline-ink">
+        <SearchIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-muted" />
         <input
           type="search"
           value={query}
@@ -36,8 +36,8 @@ export function SearchBar() {
             setTimeout(() => setIsFocused(false), BLUR_CLOSE_DELAY_MS)
           }
           aria-label="Пошук товару"
-          placeholder="Що шукаємо?"
-          className="min-w-0 flex-1 bg-transparent text-[17px] outline-none"
+          placeholder="Пошук товару"
+          className="min-w-0 flex-1 bg-transparent outline-none"
         />
       </label>
 

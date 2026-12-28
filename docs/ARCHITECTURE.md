@@ -127,7 +127,7 @@ sequenceDiagram
 
 ## Сайт
 
-Сторінки лежать у `apps/web/src/app`, логіка по функціях у `apps/web/src/features`: `account`, `alerts`, `auth`, `cart`, `catalog`, `favorites`, `products`, `promos`, `search`, `stores`. Кольори й шрифти оформлення задані в `app/globals.css` (`@theme`).
+Сторінки лежать у `apps/web/src/app`, логіка по функціях у `apps/web/src/features`: `account`, `alerts`, `auth`, `cart`, `catalog`, `favorites`, `products`, `promos`, `search`, `stores`. Кольори, шрифти й розміри тексту (14, 16, 20, 28, 40) задані в `app/globals.css` (`@theme`). Помаранчевий `accent` позначає лише головне на екрані: сьогоднішній день, найдешевшу мережу, вибрану мережу в кошику.
 
 | Адреса | Що там |
 |---|---|
