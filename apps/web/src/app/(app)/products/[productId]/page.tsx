@@ -12,12 +12,14 @@ import { useChainFilterStore } from "@/stores/chain-filter-store";
 
 export default function ProductPage() {
   const { productId } = useParams<{ productId: string }>();
-  const { prices, isLoading, error, lastUpdatedStoreId } = usePriceComparison(productId);
+  const { product, prices, isLoading, error, lastUpdatedStoreId } =
+    usePriceComparison(productId);
   const { chains } = useStoreChains();
   const hiddenChains = useChainFilterStore((state) => state.hiddenChains);
 
   if (isLoading) return <Notice>Завантаження…</Notice>;
   if (error) return <Notice isError>{error}</Notice>;
+  if (!product) return <Notice>Такого товару немає.</Notice>;
 
   const visiblePrices = prices
     .filter((entry) => !hiddenChains.includes(entry.store.chain))
@@ -29,7 +31,7 @@ export default function ProductPage() {
 
   return (
     <div className="space-y-8">
-      {prices.length > 0 && <ProductHero product={prices[0].product} />}
+      <ProductHero product={product} />
 
       {prices.length === 0 ? (
         <Notice>Актуальних цін на цей товар зараз немає.</Notice>
