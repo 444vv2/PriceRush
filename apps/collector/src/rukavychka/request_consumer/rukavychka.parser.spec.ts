@@ -57,6 +57,29 @@ describe('RukavychkaParser', () => {
     expect(product.oldPrice).toBeNull();
   });
 
+  it.each([
+    ['АПЕЛЬСИН 1КГ', '0.1', 75.9, 90.9],
+    ['ЦУКЕРКИ ДЖЕК 1КГ КОНТІ', '1', 7.59, 9.09],
+    ['ФАРШ КУРЯЧИЙ (ціна за 100г)', '0.1', 7.59, 9.09],
+  ])('reads the price of %s sold by %s', (title, step, price, oldPrice) => {
+    const html = `
+      <div class="fm-module-item">
+        <div class="fm-category-product-caption">
+          <div class="fm-category-product-model">Код товару: 1101010010</div>
+          <div class="fm-module-title"><a href="/apelsini">${title}</a></div>
+          <div class="fm-module-price-top"><span>9.09 грн.</span></div>
+          <div class="fm-module-price-bottom"><span>7.59 грн.</span></div>
+          <input class="min-qty" type="hidden" value="0.1">
+          <input class="order_step" type="hidden" value="${step}">
+        </div>
+      </div>`;
+
+    const [product] = new RukavychkaParser().parse(html);
+
+    expect(product.price).toBeCloseTo(price, 5);
+    expect(product.oldPrice).toBeCloseTo(oldPrice, 5);
+  });
+
   it('returns empty array for page with no offers', () => {
     const html = `<div>Немає спеціальних пропозицій</div>`;
     expect(new RukavychkaParser().parse(html)).toEqual([]);

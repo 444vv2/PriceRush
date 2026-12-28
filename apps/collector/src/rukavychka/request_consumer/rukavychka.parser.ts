@@ -19,15 +19,22 @@ export class RukavychkaParser {
       const codeText = caption.find('.fm-category-product-model').text().trim();
       const externalId = codeText.match(/\d+/)?.[0] ?? '';
 
-      const price = parsePrice(
-        caption.find('.fm-module-price-bottom > span').text().trim(),
+      // Sold by 0.1 kg: the price is per 100 g even when the title says "1 КГ".
+      const step = Number(caption.find('.order_step').attr('value') ?? 1);
+      const perKg = (value: number | null) =>
+        value !== null && step > 0 && step < 1 && /1\s*кг/i.test(title)
+          ? value / step
+          : value;
+
+      const price = perKg(
+        parsePrice(caption.find('.fm-module-price-bottom > span').text().trim()),
       );
 
       const oldPriceRaw = caption
         .find('.fm-module-price-top > span')
         .text()
         .trim();
-      const oldPriceParsed = oldPriceRaw ? parsePrice(oldPriceRaw) : null;
+      const oldPriceParsed = oldPriceRaw ? perKg(parsePrice(oldPriceRaw)) : null;
       
       const oldPrice =
         oldPriceParsed !== null && oldPriceParsed !== price
