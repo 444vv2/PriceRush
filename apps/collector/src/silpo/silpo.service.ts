@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { CollectRequestMessage } from '@pricerush/shared-types';
 import { RetailerCollector } from '../retailers/retailer-collector.interface';
 import { SilpoFetcher } from './request_consumer/silpo.fetcher';
-import { toRawPriceMessage } from './request_consumer/silpo-row-mapper';
+import { cheapestPerName, toRawPriceMessage } from './request_consumer/silpo-row-mapper';
 import { KafkaProducerService } from '../kafka/kafka-producer.service';
 
 @Injectable()
@@ -21,8 +21,8 @@ export class SilpoService implements RetailerCollector {
     const products = await this.fetcher.fetchAll();
     this.logger.log(`Collected ${products.length} products from Silpo`);
 
-    const messages = products.map((product) =>
-      toRawPriceMessage(product, request.storeChain),
+    const messages = cheapestPerName(
+      products.map((product) => toRawPriceMessage(product, request.storeChain)),
     );
     await this.producer.publishRawPrices(messages);
 
