@@ -26,7 +26,8 @@ function CallbackHandler() {
     // The API set the refresh cookie during OAuth; trade it for an access token.
     refreshAccessToken()
       .then((token) => router.replace(token ? returnTo : "/login"))
-      .catch(() => router.replace("/login"));
+      // The page there offers to try again.
+      .catch(() => router.replace(returnTo));
   }, [searchParams, router]);
 
   return <p>Входимо…</p>;

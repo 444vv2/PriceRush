@@ -11,13 +11,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Null means the session is over. Any other failure throws: the api may be restarting. */
 export async function refreshAccessToken(): Promise<string | null> {
   const res = await fetch(`${API_URL}/auth/refresh`, {
     method: "POST",
     credentials: "include",
   });
 
-  if (!res.ok) return null;
+  if (res.status === 401) return null;
+  if (!res.ok) throw new ApiError(res.status, "Refresh failed");
 
   const data: { accessToken: string | null } = await res.json();
   if (!data.accessToken) return null;
