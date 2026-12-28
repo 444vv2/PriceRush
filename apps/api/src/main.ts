@@ -18,7 +18,12 @@ async function bootstrap() {
     throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be two different strings');
   }
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
+  // Only JSON: a plain HTML form of another site is sent without a CORS check
+  // and could sign a visitor in to the attacker's account.
+  app.useBodyParser('json');
 
   app.useStaticAssets(join(__dirname, '..', 'uploads'), {
     prefix: '/uploads',
