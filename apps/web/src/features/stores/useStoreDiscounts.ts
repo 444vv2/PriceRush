@@ -46,6 +46,8 @@ interface UseStoreDiscountsResult {
   error: string | null;
   hasMore: boolean;
   loadMore: () => void;
+  /** Asks again for the page that failed. */
+  retry: () => void;
 }
 
 /** Store promos for the given filter, loaded page by page as the user scrolls. */
@@ -68,9 +70,9 @@ export function useStoreDiscounts(
   const requestKey = `${storeId}|${filterKey}|${page}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const isLoading = loadedKey !== requestKey && failedKey !== requestKey;
-  const error =
-    failedKey === requestKey ? "Не вдалося завантажити акції цієї мережі. Оновіть сторінку." : null;
+  const error = failedKey === requestKey ? "Не вдалося завантажити акції цієї мережі." : null;
 
   useEffect(() => {
     let isMounted = true;
@@ -94,13 +96,16 @@ export function useStoreDiscounts(
         setFailedKey(null);
       })
       .catch(() => {
-        if (isMounted) setFailedKey(requestKey);
+        if (!isMounted) return;
+        // The rows on screen belong to the previous filter.
+        if (page === 1) setList({ items: [], total: 0 });
+        setFailedKey(requestKey);
       });
 
     return () => {
       isMounted = false;
     };
-  }, [storeId, page, filterKey, requestKey]);
+  }, [storeId, page, filterKey, requestKey, attempt]);
 
   useEffect(() => {
     // A live promo may not match the active filters, so it is not inserted.
@@ -126,11 +131,16 @@ export function useStoreDiscounts(
   }, [storeId, isFiltered]);
 
   // By pages, not items: a row that moved between pages would never be counted.
-  // After an error the list stops, or it would ask again and again.
+  // After an error the list waits for retry(), or it would ask again and again.
   const hasMore = !error && page * PAGE_SIZE < total;
   const loadMore = useCallback(() => {
     if (!isLoading && hasMore) setPageState({ key: filterKey, page: page + 1 });
   }, [isLoading, hasMore, filterKey, page]);
 
-  return { items, total, isLoading, error, hasMore, loadMore };
+  const retry = useCallback(() => {
+    setFailedKey(null);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { items, total, isLoading, error, hasMore, loadMore, retry };
 }

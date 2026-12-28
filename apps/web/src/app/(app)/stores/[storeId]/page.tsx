@@ -23,7 +23,7 @@ function StoreDiscounts() {
   const facets = useStoreFacets(params.storeId);
   const { chains } = useStoreChains();
   const chain = chains.find(({ storeIds }) => storeIds.includes(params.storeId));
-  const { items, total, isLoading, error, hasMore, loadMore } = useStoreDiscounts(
+  const { items, total, isLoading, error, hasMore, loadMore, retry } = useStoreDiscounts(
     params.storeId,
     filter,
     isActive,
@@ -113,8 +113,6 @@ function StoreDiscounts() {
             onOpenFilters={() => setFiltersOpen(true)}
           />
 
-          {error && <Notice isError>{error}</Notice>}
-
           {!error && !isLoading && items.length === 0 && (
             <Notice>
               {isActive
@@ -138,6 +136,15 @@ function StoreDiscounts() {
                 <PromoRow key={entry.id} entry={entry} showChain={false} />
               ))}
             </ul>
+          )}
+
+          {error && (
+            <div className="flex flex-wrap items-center gap-x-4">
+              <Notice isError>{error}</Notice>
+              <Button variant="outline" onClick={retry}>
+                Спробувати ще раз
+              </Button>
+            </div>
           )}
 
           <div ref={sentinel} className="flex justify-center py-4 text-muted">
