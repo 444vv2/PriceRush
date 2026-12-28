@@ -48,6 +48,8 @@ describe('titlesCompatible', () => {
     ['Пиво Heineken світле 0,5л', 'Пиво Heineken світле 0,0% 0,5л'],
     ['Серветки вологі Pampers Fresh & Clean 4х80шт', 'Серветки вологі Pampers Fresh Clean дитячі, 15*80шт'],
     ['Лампа світлодіодна Enerlight A60 10Вт 4100K E27', 'Лампа світлодіодна Enerlight C37 9 Вт 4100K E14, шт'],
+    ['Лампа світлодіодна Enerlight A60 10Вт 3000K E27', 'Лампа світлодіодна Enerlight A60 10 Вт 4100K E27, шт'],
+    ['Крем Nivea Sun SPF30 200мл', 'Крем Nivea Sun SPF50 200мл'],
     ['Фольга Фрекен Бок 10м', 'Фольга Фрекен Бок 20м'],
     ['Горілка 0,5л Finlandia 40%', 'Горілка Finlandia «Журавлина», 0,5л'],
     ['ВІСКІ 40% 0.7Л JAMESON', 'Віскі Jameson Triple Triple, 0,7л'],

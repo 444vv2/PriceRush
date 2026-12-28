@@ -64,10 +64,10 @@ function packs(title: string): number | null {
   return match ? Number(match[1] ?? match[2]) : null;
 }
 
-/** Numbers that are not quantities: a size, stars, a set number of a toy. */
+/** Numbers that are not quantities, also inside a word: a set number of a toy, "4100K", "SPF30". */
 function plainNumbers(title: string): Set<string> {
   const text = title.replace(PACKS, ' ').replace(QUANTITY, ' ');
-  return new Set(text.match(/(?<![\p{L}\d])\d+(?![\p{L}\d])/gu) ?? []);
+  return new Set(text.match(/\d+/g) ?? []);
 }
 
 const includesAll = (a: Set<string>, b: Set<string>) => [...b].every((n) => a.has(n));
