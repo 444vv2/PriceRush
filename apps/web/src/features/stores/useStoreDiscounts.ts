@@ -57,6 +57,7 @@ export function useStoreDiscounts(
   const filterKey = JSON.stringify(filter);
   // Pages loaded so far; a new filter starts again from page 1.
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  if (pageState.key !== filterKey) setPageState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
   const [{ items, total }, setList] = useState<{ items: Price[]; total: number }>({
     items: [],
@@ -90,6 +91,7 @@ export function useStoreDiscounts(
           };
         });
         setLoadedKey(requestKey);
+        setFailedKey(null);
       })
       .catch(() => {
         if (isMounted) setFailedKey(requestKey);
@@ -112,7 +114,11 @@ export function useStoreDiscounts(
         setList((prev) => {
           // By product: every price change is a new row with its own id.
           const index = prev.items.findIndex((item) => item.product.id === newDiscount.product.id);
-          if (index < 0) return { items: [newDiscount, ...prev.items], total: prev.total + 1 };
+          if (index < 0) {
+            const items = [newDiscount, ...prev.items];
+            // It may be a promo from a page not loaded yet, already counted in the total.
+            return { items, total: Math.max(prev.total, items.length) };
+          }
           return { ...prev, items: prev.items.map((item, i) => (i === index ? newDiscount : item)) };
         });
       },
