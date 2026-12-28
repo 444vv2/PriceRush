@@ -32,7 +32,7 @@ export function ReplaceProductModal({ onSelect, onClose }: ReplaceProductModalPr
       aria-label="Заміна товару"
       onCancel={onClose}
       onClick={(event) => event.target === event.currentTarget && onClose()}
-      className="mx-auto mt-24 w-[calc(100%-2rem)] max-w-lg rounded-[14px] bg-panel p-0 text-ink backdrop:bg-black/60"
+      className="mx-auto mt-24 w-[calc(100%-2rem)] max-w-lg rounded-xl bg-panel p-0 text-ink backdrop:bg-black/60"
     >
       <div className="space-y-3 p-4 sm:p-5">
         <input
@@ -41,15 +41,15 @@ export function ReplaceProductModal({ onSelect, onClose }: ReplaceProductModalPr
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           aria-label="На що замінити"
-          placeholder="На що замінити?"
-          className="h-12 w-full rounded-full border border-muted bg-transparent px-[18px] text-[17px] outline-none focus:border-accent"
+          placeholder="Назва товару"
+          className="h-12 w-full rounded-lg border border-bar bg-board px-4 outline-none focus:border-ink"
         />
 
         <div className="-mx-4 max-h-80 overflow-y-auto sm:-mx-5">
-          {isTooShort && <p className="px-5 py-2 text-muted">Введіть щонайменше {MIN_QUERY_LENGTH} літери.</p>}
+          {isTooShort && <p className="px-5 py-2 text-muted">Введіть щонайменше {MIN_QUERY_LENGTH} літери</p>}
           {isLoading && <p className="px-5 py-2 text-muted">Шукаємо…</p>}
           {!isLoading && !isTooShort && results.length === 0 && (
-            <p className="px-5 py-2 text-muted">За запитом «{query}» нічого не знайдено.</p>
+            <p className="px-5 py-2 text-muted">За запитом «{query}» нічого не знайдено</p>
           )}
           {!isLoading &&
             results.map((product) => (
@@ -62,7 +62,7 @@ export function ReplaceProductModal({ onSelect, onClose }: ReplaceProductModalPr
                 <ProductPhoto imageUrl={product.imageUrl} size={44} />
                 <span className="flex-1 leading-snug">{product.name}</span>
                 {product.lowestPrice && (
-                  <span className="font-display text-lg font-semibold text-accent">
+                  <span className="font-display text-xl font-semibold">
                     {formatPrice(product.lowestPrice.price)}
                   </span>
                 )}

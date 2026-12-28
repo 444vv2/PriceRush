@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Notice } from "@/components/ui/Notice";
+import { PageTitle } from "@/components/ui/PageTitle";
 import { CartLineRow } from "@/features/cart/components/CartLineRow";
 import { StoreSummaryRow } from "@/features/cart/components/StoreSummaryRow";
 import { useCart } from "@/features/cart/useCart";
@@ -42,16 +43,16 @@ export default function CartPage() {
     }));
 
   return (
-    <div className="space-y-5">
-      <h1 className="font-display text-[38px] leading-none font-bold sm:text-5xl">
+    <div className="space-y-8">
+      <PageTitle>
         Кошик, {items.length} {plural(items.length, ["товар", "товари", "товарів"])}
-      </h1>
+      </PageTitle>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-10 lg:items-start">
         {visible.length > 0 ? (
           <section>
-            <h2 className="mb-2 text-muted">Скільки коштує в кожній мережі, грн</h2>
-            <ul className="overflow-hidden rounded-[14px] bg-panel">
+            <h2 className="mb-3 font-display text-xl font-semibold">Скільки коштує в кожній мережі, грн</h2>
+            <ul className="overflow-hidden rounded-xl bg-panel">
               {visible.map((summary) => (
                 <StoreSummaryRow
                   key={summary.storeId}
@@ -70,8 +71,8 @@ export default function CartPage() {
           </Notice>
         )}
 
-        <section className="-mx-4 overflow-hidden bg-panel sm:mx-0 sm:rounded-[14px]">
-          <h2 className="px-4 py-3 font-display text-2xl font-semibold sm:px-5">
+        <section>
+          <h2 className="pb-3 font-display text-xl font-semibold">
             {selected ? `Список для мережі ${selected.storeName}` : "Ваші товари"}
           </h2>
           <ul>
