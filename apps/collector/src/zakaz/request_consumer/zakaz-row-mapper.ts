@@ -11,7 +11,7 @@ export function toRawPriceMessage(
   storeChain: string,
 ): RawPriceMessage {
   // zakaz.ua sends GTIN-14 with a leading zero ("04820039802408"); other sources use EAN-13.
-  const ean = item.ean.replace(/^0(?=\d{13}$)/, '');
+  const ean = (item.ean ?? '').replace(/^0(?=\d{13}$)/, '');
   const hasDiscount = item.discount.status && item.discount.old_price !== null;
   const dueDate = item.discount.due_date;
 

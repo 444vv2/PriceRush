@@ -8,7 +8,7 @@ export interface ZakazDiscount {
 }
 
 export interface ZakazProduct {
-  ean: string;
+  ean: string | null;
   sku: string;
   title: string;
   /** 'kg' means `price` is per kilogram. */
