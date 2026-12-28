@@ -7,13 +7,15 @@ import { useStoreFacets } from "@/features/stores/useStoreFacets";
 import { useStoreFilters } from "@/features/stores/useStoreFilters";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { PageTitle } from "@/components/ui/PageTitle";
 import { PromoRow } from "@/features/promos/components/PromoRow";
+import { usePromoCalendar } from "@/features/promos/usePromoCalendar";
 import { ChainLogo } from "@/features/stores/components/ChainLogo";
 import { useStoreChains } from "@/features/stores/useStoreChains";
 import { StoreSideFilters, StoreToolbar } from "@/features/stores/components/StoreFilters";
 import { CloseIcon } from "@/components/layout/nav-icons";
 import { cn } from "@/lib/cn";
-import { formatCount } from "@/lib/format";
+import { formatCount, plural } from "@/lib/format";
 
 function StoreDiscounts() {
   const params = useParams<{ storeId: string }>();
@@ -26,6 +28,10 @@ function StoreDiscounts() {
     filter,
     isActive,
   );
+
+  const { calendar } = usePromoCalendar();
+  const storeDays = calendar?.filter((day) => day.storeId === params.storeId) ?? [];
+  const isUndated = storeDays.length > 0 && storeDays.every((day) => day.date === null);
 
   // Below lg the side filters open as a full-screen panel.
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -54,15 +60,13 @@ function StoreDiscounts() {
   }, [loadMore]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        {chain && <ChainLogo chain={chain.chain} name={chain.name} className="h-14 w-32" />}
-        <h1 className="font-display text-[38px] leading-none font-bold sm:text-5xl">
-          {chain ? `Акції в ${chain.name}` : "Акції мережі"}
-        </h1>
+        {chain && <ChainLogo chain={chain.chain} name={chain.name} size="lg" />}
+        <PageTitle>{chain ? `Акції в ${chain.name}` : "Акції мережі"}</PageTitle>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+      <div className="grid gap-10 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside
           role={filtersOpen ? "dialog" : undefined}
           aria-modal={filtersOpen || undefined}
@@ -75,12 +79,12 @@ function StoreDiscounts() {
           )}
         >
           <div className="flex items-center justify-between border-b border-line px-4 py-3 lg:hidden">
-            <h2 className="text-base font-semibold">Фільтри</h2>
+            <h2 className="font-display text-xl font-semibold">Фільтри</h2>
             <button
               type="button"
               onClick={() => setFiltersOpen(false)}
               aria-label="Закрити фільтри"
-              className="rounded-md p-2 text-muted hover:bg-line/50"
+              className="rounded-lg p-3 text-muted hover:text-ink"
             >
               <CloseIcon className="h-5 w-5" />
             </button>
@@ -101,12 +105,11 @@ function StoreDiscounts() {
           </div>
         </aside>
 
-        {/* min-w-0: the scrollable chip row must not widen the grid column. */}
-        <div className="min-w-0 space-y-4">
+        <div className="space-y-4">
           <StoreToolbar
             filter={filter}
             update={update}
-            facets={facets}
+            chainName={chain?.name}
             onOpenFilters={() => setFiltersOpen(true)}
           />
 
@@ -120,11 +123,15 @@ function StoreDiscounts() {
             </Notice>
           )}
 
-          {total > 0 && <p className="text-muted">Знайдено товарів: {formatCount(total)}</p>}
+          {total > 0 && (
+            <p className="text-muted">
+              {formatCount(total)} {plural(total, ["товар", "товари", "товарів"])}
+              {isUndated && ", дату завершення мережа не вказує"}
+            </p>
+          )}
 
           {items.length > 0 && (
             <ul
-              className="-mx-4 overflow-hidden bg-panel sm:mx-0 sm:rounded-[14px]"
               aria-busy={isLoading}
             >
               {items.map((entry) => (

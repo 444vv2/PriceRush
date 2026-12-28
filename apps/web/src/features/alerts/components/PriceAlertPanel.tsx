@@ -19,8 +19,8 @@ export function PriceAlertPanel({ productId, currentPrice }: PriceAlertPanelProp
   const alert = alerts.find((item) => item.product.id === productId);
 
   return (
-    <section className="rounded-[14px] bg-panel p-4 sm:p-6">
-      <h2 className="mb-4 font-display text-[26px] font-semibold">Сповістити про ціну</h2>
+    <section className="rounded-xl bg-panel p-4 sm:p-6">
+      <h2 className="mb-4 font-display text-xl font-semibold">Сповістити про ціну</h2>
       {isLoading || error ? (
         <Notice isError={Boolean(error)}>{error ?? "Завантаження…"}</Notice>
       ) : (
@@ -70,39 +70,37 @@ function PriceAlertForm({ alert, currentPrice, onSave, onRemove }: PriceAlertFor
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {alert && (
-        <p role="status" className="font-semibold text-accent">
+        <p role="status" className="font-medium">
           Увімкнено:{" "}
           {alert.targetPrice ? `коли буде до ${formatPrice(alert.targetPrice)} грн` : "будь-яка знижка"}
         </p>
       )}
 
-      <fieldset className="text-[17px]">
+      <fieldset>
         <legend className="sr-only">Коли сповіщати</legend>
-        <label className="flex min-h-10 items-center gap-2.5">
+        <label className="flex min-h-10 items-center gap-3">
           <input
             type="radio"
             name="alert-mode"
             checked={isAnyDrop}
             onChange={() => setIsAnyDrop(true)}
-            className="h-5 w-5"
           />
           Про будь-яку знижку
         </label>
-        <label className="flex min-h-10 items-center gap-2.5">
+        <label className="flex min-h-10 items-center gap-3">
           <input
             type="radio"
             name="alert-mode"
             checked={!isAnyDrop}
             onChange={() => setIsAnyDrop(false)}
-            className="h-5 w-5"
           />
           Коли ціна буде не вища за мою
         </label>
       </fieldset>
 
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-3">
         {!isAnyDrop && (
-          <label className="flex min-h-12 min-w-36 flex-1 items-center gap-2 rounded-full border border-muted px-[18px] text-lg focus-within:border-accent">
+          <label className="flex min-h-12 min-w-36 flex-1 items-center gap-2 rounded-lg border border-bar bg-board px-4 focus-within:border-ink">
             <input
               type="number"
               inputMode="decimal"
@@ -116,10 +114,10 @@ function PriceAlertForm({ alert, currentPrice, onSave, onRemove }: PriceAlertFor
               onChange={(event) => setTarget(event.target.value)}
               className="min-w-0 flex-1 bg-transparent outline-none"
             />
-            грн
+            <span className="text-muted">грн</span>
           </label>
         )}
-        <Button type="submit" isLoading={isPending}>
+        <Button type="submit" variant="outline" isLoading={isPending}>
           {alert ? "Змінити" : "Зберегти"}
         </Button>
         {alert && (
@@ -140,10 +138,10 @@ function PriceAlertForm({ alert, currentPrice, onSave, onRemove }: PriceAlertFor
         </p>
       )}
 
-      <p className="text-[15px] text-muted">
+      <p className="text-sm text-muted">
         {!isAnyDrop && currentPrice && `Зараз найнижча ціна ${formatPrice(currentPrice)} грн. `}
         Повідомлення надходять у Telegram. Підключити його можна в розділі{" "}
-        <Link href="/account" className="text-ink underline underline-offset-4 hover:text-accent">
+        <Link href="/account" className="text-ink underline underline-offset-4 hover:text-muted">
           Акаунт
         </Link>
         .

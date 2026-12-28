@@ -19,7 +19,7 @@ export function validateCredentials(
   const errors: CredentialsFormErrors = {};
 
   if (mode === "register" && !values.name.trim()) {
-    errors.name = "Введіть ім'я";
+    errors.name = "Введіть ім’я";
   }
   if (!isValidEmail(values.email)) {
     errors.email = "Перевірте адресу пошти";

@@ -1,10 +1,7 @@
 import type { Price } from "@/features/catalog/types";
 import { ChainLogo } from "@/features/stores/components/ChainLogo";
 import { cn } from "@/lib/cn";
-import { daysUntil, discountOf, formatDay, formatDaysLeft, formatPrice } from "@/lib/format";
-
-// A full bar means three weeks or more, the span of the calendar on the main page.
-const FULL_BAR_DAYS = 21;
+import { discountOf, formatDay, formatDaysLeft, formatPrice } from "@/lib/format";
 
 interface PriceBoardProps {
   /** Cheapest first. */
@@ -18,9 +15,9 @@ export function PriceBoard({ prices, missingChains, lastUpdatedStoreId }: PriceB
   const lastChange = prices.map((entry) => entry.collectedAt).sort().at(-1);
 
   return (
-    <section className="overflow-hidden rounded-[14px] bg-panel">
+    <section className="overflow-hidden rounded-xl bg-panel">
       <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 px-4 py-4 sm:px-6">
-        <h2 className="font-display text-[26px] font-semibold">Ціна в мережах, грн</h2>
+        <h2 className="font-display text-xl font-semibold">Ціна в мережах, грн</h2>
         {lastChange && (
           <span className="text-muted">Остання зміна ціни {formatMoment(lastChange)}</span>
         )}
@@ -39,7 +36,7 @@ export function PriceBoard({ prices, missingChains, lastUpdatedStoreId }: PriceB
 
       {missingChains.length > 0 && (
         <p className="border-t border-line px-4 py-4 text-muted sm:px-6">
-          Зараз немає: {missingChains.join(", ")}.
+          Зараз немає: {missingChains.join(", ")}
         </p>
       )}
     </section>
@@ -58,60 +55,38 @@ function PriceBoardRow({ entry, isCheapest, isJustUpdated }: PriceBoardRowProps)
   return (
     <li
       className={cn(
-        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 border-t border-line px-4 py-4 transition-colors duration-500 sm:px-6",
-        "md:grid-cols-[7.25rem_minmax(0,1fr)_7rem_11rem] md:gap-x-6",
+        "grid min-h-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 border-t border-line px-4 py-4 transition-colors duration-500 sm:px-6",
+        "md:grid-cols-[auto_minmax(0,1fr)_auto_9.5rem] md:gap-x-6",
         isCheapest && "bg-accent text-on-accent",
         isJustUpdated && "outline-3 -outline-offset-3 outline-ink",
       )}
     >
-      <ChainLogo chain={entry.store.chain} name={entry.store.name} className="h-11 w-22 md:h-13 md:w-29" />
-      <PromoTerm entry={entry} isCheapest={isCheapest} />
-      <div className="text-right md:text-[17px]">
+      <ChainLogo chain={entry.store.chain} name={entry.store.name} size="lg" />
+      <span className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">{termOf(entry)}</span>
+      <div className="col-start-3 row-start-2 flex justify-end gap-3 text-right md:col-start-auto md:row-start-auto md:gap-6">
         {entry.oldPrice && (
           <s className={isCheapest ? undefined : "text-muted"}>{formatPrice(entry.oldPrice)}</s>
         )}
         {entry.bulkPrice ? (
-          <>
-            <span className="block font-display text-[22px] leading-tight font-semibold">
-              {formatPrice(entry.bulkPrice)}
-            </span>
-            від {entry.bulkMinQuantity} шт
-          </>
+          <span className="font-medium">
+            {formatPrice(entry.bulkPrice)} від {entry.bulkMinQuantity} шт
+          </span>
         ) : (
-          discount !== null && (
-            <span className="block font-display text-[22px] leading-tight font-semibold">−{discount}%</span>
-          )
+          discount !== null && <span className="min-w-11">−{discount}%</span>
         )}
       </div>
-      <span className="col-start-3 row-start-1 text-right font-display text-[40px] leading-none font-bold md:col-start-auto md:row-start-auto md:text-[52px]">
+      <span className="col-start-3 row-start-1 text-right font-display text-3xl font-semibold md:col-start-auto md:row-start-auto md:text-4xl">
         {formatPrice(entry.price)}
       </span>
     </li>
   );
 }
 
-function PromoTerm({ entry, isCheapest }: { entry: Price; isCheapest: boolean }) {
-  // On phones the term takes the second line, next to the old price.
-  const className = "col-span-2 row-start-2 md:col-span-1 md:row-start-auto md:text-[17px]";
-
-  if (!entry.isPromo) return <span className={className}>Звичайна ціна</span>;
-  if (!entry.validUntil) {
-    return <span className={className}>Дату завершення мережа не вказує</span>;
-  }
-
-  const days = daysUntil(entry.validUntil);
+function termOf(entry: Price) {
+  if (!entry.isPromo) return "Звичайна ціна";
+  if (!entry.validUntil) return "Дату завершення мережа не вказує";
   const left = formatDaysLeft(entry.validUntil);
-  return (
-    <div className={className}>
-      {left[0].toUpperCase() + left.slice(1)}, до {formatDay(entry.validUntil)}
-      <div className={cn("mt-2 h-1.5 rounded-full", isCheapest ? "bg-on-accent/20" : "bg-line")}>
-        <div
-          className={cn("h-full min-w-1.5 rounded-full", isCheapest ? "bg-on-accent" : "bg-ink")}
-          style={{ width: `${Math.min(100, (days / FULL_BAR_DAYS) * 100)}%` }}
-        />
-      </div>
-    </div>
-  );
+  return `${left[0].toUpperCase()}${left.slice(1)}, до ${formatDay(entry.validUntil)}`;
 }
 
 const formatMoment = (isoTime: string) => {

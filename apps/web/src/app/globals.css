@@ -7,9 +7,17 @@
   --color-bar: #3f8573;
   --color-ink: #edf7f1;
   --color-muted: #a6cdbf;
+  /* Only for the one thing that matters on a screen: today, the best price, the picked chain. */
   --color-accent: #ffae4a;
   --color-on-accent: #1f1602;
   --color-danger: #ffb4a2;
+
+  /* The whole type scale: 14, 16, 20, 28, 40. */
+  --text-xl--line-height: 1.5rem;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2rem;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 2.75rem;
 }
 
 @theme inline {
@@ -20,12 +28,14 @@
 @layer base {
   :root {
     color-scheme: dark;
-    accent-color: var(--color-accent);
+    accent-color: var(--color-ink);
+    scrollbar-color: var(--color-bar) transparent;
   }
 
   body {
     background: var(--color-board);
     color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
   }
 
   ::placeholder {
@@ -37,7 +47,40 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1.5px solid var(--color-muted);
+    border-radius: 0.25rem;
+  }
+
+  input[type="radio"] {
+    border-radius: 50%;
+  }
+
+  input[type="radio"]:checked {
+    border: 6px solid var(--color-ink);
+  }
+
+  input[type="checkbox"]:checked {
+    border-color: var(--color-ink);
+    background: var(--color-ink)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b3b33' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E")
+      center / 100%;
+  }
+
+  /* High contrast mode drops the colors above, so the system draws the controls. */
+  @media (forced-colors: active) {
+    input[type="checkbox"],
+    input[type="radio"] {
+      appearance: auto;
+    }
   }
 }

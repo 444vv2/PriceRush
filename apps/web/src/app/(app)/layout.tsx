@@ -7,7 +7,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <AuthGate>
       <AppNav />
       {/* pb-24 leaves room for the navigation bar at the bottom of a phone. */}
-      <main className="mx-auto max-w-7xl px-4 pt-2 pb-24 sm:px-10 md:pb-10">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 pt-3 pb-24 sm:px-10 md:pb-14">{children}</main>
     </AuthGate>
   );
 }

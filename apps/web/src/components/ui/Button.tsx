@@ -10,10 +10,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-accent text-on-accent hover:bg-accent/85 disabled:opacity-60",
+    "bg-ink text-board hover:bg-ink/85 disabled:opacity-60",
   outline:
-    "border border-muted text-ink hover:border-accent hover:text-accent disabled:opacity-60",
+    "border border-bar text-ink hover:border-muted disabled:opacity-60",
 };
+
+/** Also for links that look like a button. */
+export const buttonClasses = (variant: ButtonVariant = "primary") =>
+  cn(
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed",
+    variantClasses[variant],
+  );
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
@@ -23,11 +30,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     <button
       ref={ref}
       disabled={disabled || isLoading}
-      className={cn(
-        "inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-[17px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed",
-        variantClasses[variant],
-        className,
-      )}
+      className={cn(buttonClasses(variant), className)}
       {...props}
     >
       {isLoading ? <Spinner /> : children}

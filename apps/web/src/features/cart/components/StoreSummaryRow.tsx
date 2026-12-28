@@ -1,6 +1,6 @@
 import { ChainLogo } from "@/features/stores/components/ChainLogo";
 import { cn } from "@/lib/cn";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, plural } from "@/lib/format";
 import type { StoreCartSummary } from "../aggregate";
 
 interface StoreSummaryRowProps {
@@ -17,26 +17,16 @@ export function StoreSummaryRow({ summary, isSelected, onSelect }: StoreSummaryR
         aria-pressed={isSelected}
         onClick={onSelect}
         className={cn(
-          "flex w-full items-center gap-3.5 px-4 text-left",
-          isSelected ? "bg-accent py-4 text-on-accent" : "min-h-14 py-2 hover:bg-line/40",
+          "flex min-h-16 w-full items-center gap-4 px-4 text-left -outline-offset-2",
+          isSelected ? "bg-accent text-on-accent" : "hover:bg-line/40",
         )}
       >
-        <ChainLogo
-          chain={summary.storeChain}
-          name={summary.storeName}
-          className={isSelected ? "h-12 w-22" : "h-10 w-22"}
-        />
-        <span className={cn("flex-1", isSelected ? "font-medium" : "text-muted")}>
+        <ChainLogo chain={summary.storeChain} name={summary.storeName} />
+        <span className={cn("flex-1", !isSelected && "text-muted")}>
           {summary.matchedItemCount} з {summary.totalItemCount}
+          {isSelected && ` ${plural(summary.totalItemCount, ["товару", "товарів", "товарів"])}`}
         </span>
-        <span
-          className={cn(
-            "font-display leading-none",
-            isSelected ? "text-[40px] font-bold" : "text-[26px] font-semibold",
-          )}
-        >
-          {formatPrice(summary.totalPrice)}
-        </span>
+        <span className="font-display text-3xl font-semibold">{formatPrice(summary.totalPrice)}</span>
       </button>
     </li>
   );

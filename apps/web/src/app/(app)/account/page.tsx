@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useCurrentUser } from "@/features/account/useCurrentUser";
-import { ProfileCard } from "@/features/account/components/ProfileCard";
 import { AvatarUploader } from "@/features/account/components/AvatarUploader";
 import { Notice } from "@/components/ui/Notice";
+import { PageTitle } from "@/components/ui/PageTitle";
 import { SignOutButton } from "@/features/auth/components/SignOutButton";
 import { MyAlerts } from "@/features/alerts/components/MyAlerts";
 import { TelegramLinkCard } from "@/features/account/components/TelegramLinkCard";
@@ -24,24 +24,22 @@ export default function AccountPage() {
   const avatarUrl = uploadedAvatarUrl ?? user.avatarUrl;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
-      <div className="space-y-5">
-        <h1 className="font-display text-[38px] leading-none font-bold sm:text-5xl">Акаунт</h1>
+    <div className="space-y-8">
+      <PageTitle>Акаунт</PageTitle>
 
-        <AvatarUploader
-          avatarUrl={avatarUrl}
-          displayName={user.displayName ?? user.email}
-          onUploaded={setUploadedAvatarUrl}
-        />
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-16">
+        <div className="space-y-6">
+          <AvatarUploader user={user} avatarUrl={avatarUrl} onUploaded={setUploadedAvatarUrl} />
 
-        <ProfileCard user={user} />
+          <TelegramLinkCard user={user} onChanged={refetch} />
 
-        <TelegramLinkCard user={user} onChanged={refetch} />
+          <div className="border-t border-line pt-5">
+            <SignOutButton />
+          </div>
+        </div>
 
-        <SignOutButton />
+        <MyAlerts />
       </div>
-
-      <MyAlerts />
     </div>
   );
 }

@@ -19,12 +19,12 @@ export function SearchResultsDropdown({
     // Without preventDefault, dragging the scrollbar takes focus from the field and closes the list.
     <div
       onMouseDown={(event) => event.preventDefault()}
-      className="absolute right-0 z-20 mt-2 max-h-[70vh] w-[calc(100vw-2rem)] overflow-y-auto rounded-[14px] border border-line bg-panel shadow-xl shadow-black/30 sm:w-full"
+      className="absolute right-0 z-20 mt-2 max-h-[70vh] w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-line bg-panel shadow-xl shadow-black/30 sm:w-full"
     >
       {isLoading && <p className="px-4 py-3 text-muted">Шукаємо…</p>}
 
       {!isLoading && results.length === 0 && (
-        <p className="px-4 py-3 text-muted">Нічого не знайдено.</p>
+        <p className="px-4 py-3 text-muted">Нічого не знайдено</p>
       )}
 
       {!isLoading &&
@@ -38,7 +38,7 @@ export function SearchResultsDropdown({
             <ProductPhoto imageUrl={product.imageUrl} size={44} />
             <span className="line-clamp-2 flex-1 leading-snug">{product.name}</span>
             {product.lowestPrice && (
-              <span className="shrink-0 font-display text-lg font-semibold text-accent">
+              <span className="shrink-0 font-display text-xl font-semibold">
                 {formatPrice(product.lowestPrice.price)}
               </span>
             )}

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { FacetCount } from "../api";
+import { FilterCheckbox } from "./FilterCheckbox";
 
 interface BrandFilterProps {
   brands: FacetCount[];
@@ -38,25 +39,22 @@ export function BrandFilter({ brands, selected, onChange }: BrandFilterProps) {
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder={`Пошук серед ${brands.length} брендів`}
-        className="w-full min-h-11 rounded-full border border-muted bg-board px-4 focus:border-accent focus:outline-none"
+        aria-label="Пошук бренду"
+        placeholder="Пошук бренду"
+        className="min-h-11 w-full rounded-lg bg-panel px-4 focus:outline-2 focus:outline-ink"
       />
-      <ul className="max-h-56 space-y-0.5 overflow-y-auto">
+      <ul className="max-h-64 overflow-y-auto pr-2">
         {shown.map((b) => (
           <li key={b.value}>
-            <label className="flex items-center gap-2 rounded px-1 py-0.5 text-base hover:bg-line/50">
-              <input
-                type="checkbox"
-                checked={chosen.has(b.value.toLowerCase())}
-                onChange={() => toggle(b.value)}
-                className="h-4 w-4 accent-accent"
-              />
-              <span className="flex-1 truncate">{b.value}</span>
-              <span className="text-sm text-muted">{b.count}</span>
-            </label>
+            <FilterCheckbox
+              label={b.value}
+              count={b.count}
+              checked={chosen.has(b.value.toLowerCase())}
+              onChange={() => toggle(b.value)}
+            />
           </li>
         ))}
-        {shown.length === 0 && <li className="px-1 text-sm text-muted">Нічого не знайдено</li>}
+        {shown.length === 0 && <li className="text-muted">Нічого не знайдено</li>}
       </ul>
     </div>
   );

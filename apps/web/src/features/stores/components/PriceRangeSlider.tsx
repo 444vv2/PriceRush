@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatCount, formatPrice } from "@/lib/format";
 
 interface PriceRangeSliderProps {
   min: number;
@@ -36,21 +37,21 @@ export function PriceRangeSlider({ min, max, value, onChange }: PriceRangeSlider
     onChange([from > lo ? from : undefined, to < max ? to : undefined]);
 
   const thumb =
-    "pointer-events-none absolute inset-x-0 top-0 h-2 w-full appearance-none bg-transparent " +
-    "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 " +
-    "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-accent " +
-    "[&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 " +
-    "[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-accent";
+    "pointer-events-none absolute inset-0 h-5 w-full appearance-none bg-transparent " +
+    "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 " +
+    "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-ink " +
+    "[&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 " +
+    "[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-ink";
 
   const left = (toStep(from, lo, max) / STEPS) * 100;
   const right = 100 - (toStep(to, lo, max) / STEPS) * 100;
 
   return (
     <div className="space-y-2">
-      <div className="relative h-2">
-        <div className="absolute inset-0 rounded-full bg-line" />
+      <div className="relative h-5">
+        <div className="absolute inset-x-0 top-2 h-1 rounded-full bg-line" />
         <div
-          className="absolute h-2 rounded-full bg-accent"
+          className="absolute top-2 h-1 rounded-full bg-muted"
           style={{ left: `${left}%`, right: `${right}%` }}
         />
         <input
@@ -77,8 +78,8 @@ export function PriceRangeSlider({ min, max, value, onChange }: PriceRangeSlider
         />
       </div>
       <div className="flex justify-between text-sm text-muted">
-        <span>{from.toFixed(2)} грн</span>
-        <span>{to >= max ? `${max.toLocaleString("uk-UA")}+` : to.toFixed(2)} грн</span>
+        <span>{formatPrice(from)}</span>
+        <span>{to >= max ? `${formatCount(max)} і більше` : formatPrice(to)}</span>
       </div>
     </div>
   );

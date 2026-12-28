@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { LogoutIcon } from "@/components/layout/nav-icons";
 import { useAuthStore } from "@/stores/auth-store";
 import { logout } from "../api";
 
@@ -23,7 +22,6 @@ export function SignOutButton() {
 
   return (
     <Button variant="outline" onClick={handleSignOut}>
-      <LogoutIcon aria-hidden="true" className="h-5 w-5" />
       Вийти
     </Button>
   );

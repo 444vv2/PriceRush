@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
+import { cn } from "@/lib/cn";
 import { formatDay, formatPrice, unitPrice } from "@/lib/format";
 import type { StoreCartLine } from "../aggregate";
 import { QuantityStepper } from "./QuantityStepper";
@@ -18,7 +19,7 @@ interface CartLineRowProps {
 }
 
 const ACTION_CLASS =
-  "min-h-10 text-[15px] text-muted underline underline-offset-4 hover:text-accent";
+  "min-h-10 text-sm underline-offset-4 hover:underline";
 
 export function CartLineRow({
   line,
@@ -36,17 +37,17 @@ export function CartLineRow({
   };
 
   return (
-    <li className="flex items-start gap-3 border-t border-line px-4 py-3 sm:gap-4 sm:px-5">
-      <ProductPhoto imageUrl={product.imageUrl} size={56} />
+    <li className="flex items-start gap-4 border-t border-line py-3">
+      <ProductPhoto imageUrl={product.imageUrl} size={48} />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <Link href={`/products/${product.id}`} className="leading-snug hover:text-accent sm:text-lg">
+            <Link href={`/products/${product.id}`} className="underline-offset-4 hover:underline">
               {product.name}
             </Link>
             {price ? (
-              <p className="text-[15px] text-muted">
+              <p className="text-sm text-muted">
                 {price.validUntil ? `до ${formatDay(price.validUntil)}` : "без дати завершення"}
                 {quantity > 1 && `, ${formatPrice(unitPrice(price, quantity))} за одиницю`}
                 {price.bulkPrice &&
@@ -54,28 +55,28 @@ export function CartLineRow({
                   `, від ${price.bulkMinQuantity} шт по ${formatPrice(price.bulkPrice)}`}
               </p>
             ) : (
-              <p className="text-[15px] font-medium text-accent">
+              <p className="text-sm text-danger">
                 {storeName ? `Немає в мережі ${storeName}` : "Зараз немає в жодній мережі"}
               </p>
             )}
           </div>
           {price && (
-            <span className="font-display text-[26px] leading-none font-bold text-accent sm:text-[32px]">
+            <span className="font-display text-3xl font-semibold">
               {formatPrice(unitPrice(price, quantity) * quantity)}
             </span>
           )}
         </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 sm:gap-x-4">
+        <div className="mt-2 flex flex-wrap items-center gap-x-4">
           {price && (
             <QuantityStepper
               quantity={quantity}
               onChange={(next) => onChangeQuantity(line.cartItemId, next)}
             />
           )}
-          <button type="button" onClick={() => setIsReplacing(true)} className={ACTION_CLASS}>
+          <button type="button" onClick={() => setIsReplacing(true)} className={cn(ACTION_CLASS, price ? "text-muted" : "underline")}>
             Замінити
           </button>
-          <button type="button" onClick={() => onRemove(line.cartItemId)} className={ACTION_CLASS}>
+          <button type="button" onClick={() => onRemove(line.cartItemId)} className={cn(ACTION_CLASS, "text-muted")}>
             Видалити
           </button>
         </div>

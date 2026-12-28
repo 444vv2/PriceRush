@@ -29,7 +29,7 @@ export default function ProductPage() {
     .map(({ name }) => name);
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-8">
       <ProductHero product={prices[0].product} />
 
       {visiblePrices.length === 0 ? (
@@ -44,7 +44,7 @@ export default function ProductPage() {
         />
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <PriceHistoryChart productId={productId} />
         <PriceAlertPanel productId={productId} currentPrice={visiblePrices[0]?.price} />
       </div>

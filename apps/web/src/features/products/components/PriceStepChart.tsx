@@ -41,12 +41,12 @@ export function PriceStepChart({ points }: { points: PricePoint[] }) {
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           preserveAspectRatio="none"
-          className="h-50 min-w-0 flex-1 overflow-visible"
+          className="h-40 min-w-0 flex-1 overflow-visible"
         >
           {levels.map((level) => (
             <line key={level} x2={WIDTH} y1={y(level)} y2={y(level)} className="stroke-line" vectorEffect="non-scaling-stroke" />
           ))}
-          <path d={path} fill="none" strokeWidth={4} strokeLinejoin="round" className="stroke-accent" vectorEffect="non-scaling-stroke" />
+          <path d={path} fill="none" strokeWidth={2} strokeLinejoin="round" className="stroke-ink" vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
       <div className="mt-4 flex justify-between text-sm text-muted">

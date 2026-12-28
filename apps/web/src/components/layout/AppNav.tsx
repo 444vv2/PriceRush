@@ -37,18 +37,18 @@ export function AppNav() {
 
   return (
     <>
-      <header className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:gap-7 sm:px-10 sm:py-4">
-        <Link href={HOME.href} className="font-display text-2xl font-bold sm:text-[28px]">
+      <header className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:gap-8 sm:px-10 sm:py-4">
+        <Link href={HOME.href} className="font-display text-xl font-semibold sm:text-3xl">
           PriceRush
         </Link>
         <SearchBar />
-        <nav aria-label="Головне меню" className="hidden gap-6 text-[17px] font-medium md:flex">
+        <nav aria-label="Головне меню" className="hidden gap-6 font-medium md:flex">
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               aria-current={currentOf(item)}
-              className="flex min-h-11 items-center whitespace-nowrap hover:text-accent aria-[current=page]:text-accent"
+              className="flex min-h-11 items-center whitespace-nowrap text-muted underline-offset-4 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline"
             >
               {labelOf(item)}
             </Link>
@@ -67,9 +67,9 @@ export function AppNav() {
               key={item.href}
               href={item.href}
               aria-current={currentOf(item)}
-              className="flex min-h-[62px] flex-1 flex-col items-center justify-center gap-1 text-sm aria-[current=page]:text-accent"
+              className="flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-sm text-muted aria-[current=page]:text-ink"
             >
-              <Icon aria-hidden="true" className="h-[22px] w-[22px]" />
+              <Icon aria-hidden="true" className="h-5 w-5" />
               {labelOf(item)}
             </Link>
           );

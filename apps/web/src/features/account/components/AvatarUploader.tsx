@@ -4,17 +4,18 @@ import { useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
 import { API_URL } from "@/lib/api-url";
 import { uploadAvatar } from "../api";
-
+import type { CurrentUser } from "../types";
 
 interface AvatarUploaderProps {
+  user: CurrentUser;
   avatarUrl: string | null;
-  displayName: string;
   onUploaded: (avatarUrl: string) => void;
 }
 
+/** Photo, name and email of the signed-in user. */
 export function AvatarUploader({
+  user,
   avatarUrl,
-  displayName,
   onUploaded,
 }: AvatarUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,27 +40,34 @@ export function AvatarUploader({
   };
 
   return (
-    <div className="flex items-center gap-4">
-      <AvatarPreview avatarUrl={avatarUrl} displayName={displayName} />
+    <div>
+      <div className="flex items-center gap-4">
+        <AvatarPreview avatarUrl={avatarUrl} displayName={user.displayName ?? user.email} />
 
-      <div>
+        <div className="min-w-0 flex-1">
+          {user.displayName && (
+            <p className="truncate font-display text-xl font-semibold">{user.displayName}</p>
+          )}
+          <p className="truncate text-muted">{user.email}</p>
+        </div>
+
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={isUploading}
-          className="min-h-11 rounded-full border border-muted px-4 hover:border-accent hover:text-accent disabled:opacity-50"
+          className="min-h-11 shrink-0 underline underline-offset-4 hover:text-muted disabled:opacity-50"
         >
           {isUploading ? "Завантажуємо…" : "Змінити фото"}
         </button>
-        {error && <p className="mt-1 text-sm text-danger">{error}</p>}
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleFileChange}
-          className="hidden"
-        />
       </div>
+      {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
     </div>
   );
 }
@@ -72,7 +80,7 @@ interface AvatarPreviewProps {
 function AvatarPreview({ avatarUrl, displayName }: AvatarPreviewProps) {
   if (!avatarUrl) {
     return (
-      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-panel text-lg font-medium text-muted">
+      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-panel font-display text-xl font-semibold">
         {displayName.charAt(0).toUpperCase()}
       </span>
     );
