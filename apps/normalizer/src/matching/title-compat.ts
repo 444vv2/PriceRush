@@ -26,12 +26,18 @@ const TO_MM: Record<string, number> = { см: 10, мм: 1 };
 const IGNORED_WORDS =
   /^(?:пет|пак|упак|вак|бут|ціна|акція|новинка|дойп.*|стакан.*|ванночк.*|короб.*|для|смак|смаком|густ(?:ий|а|е)|тверд(?:ий|а|е)|світл(?:ий|а|е)|класичн(?:ий|а|е)|classic|безалкогол.*|pants)$/u;
 
-// Another product even when only one title says so. Not for a soft drink
-// ("напій"): that is alcohol-free whether the title says it or not.
-const VARIANTS = [
-  /^(?!.*нап[іо][йї]).*(?:безалк|б\/а(?!\p{L})|№\s*0(?!\d))/u,
-  /(?<!\p{L})(?:zero|зеро)(?!\p{L})/u,
-  /(?<!\p{L})(?:light|лайт)(?!\p{L})/u,
+const ALCOHOL_FREE = /безалк|б\/а(?!\p{L})|№\s*0(?!\d)|(?<![\d.,])0[.,]0(?!\d)/u;
+const DRINK = /нап[іо][йї]/u;
+// "Ромовий напій", "Напій винний": named a drink, but sold with alcohol too.
+const ALCOHOLIC =
+  /(?<!\p{L})(?:алкогол|слабоалк|ромов|винн|ігрист|джин|віскі|бренді|лікер|вермут|сидр|пив)/u;
+
+// Another product even when only one title says so.
+const VARIANTS: ((title: string) => boolean)[] = [
+  // A soft drink is alcohol-free whether the title says it or not.
+  (title) => ALCOHOL_FREE.test(title) && (!DRINK.test(title) || ALCOHOLIC.test(title)),
+  (title) => /(?<!\p{L})(?:zero|зеро)(?!\p{L})/u.test(title),
+  (title) => /(?<!\p{L})(?:light|лайт)(?!\p{L})/u.test(title),
 ];
 
 const KINDS = ['percent', 'pieces', 'weight', 'size', 'length', 'power'] as const;
@@ -129,7 +135,7 @@ export function titlesCompatible(
     }
   }
 
-  if (VARIANTS.some((variant) => variant.test(left) !== variant.test(right))) return false;
+  if (VARIANTS.some((isVariant) => isVariant(left) !== isVariant(right))) return false;
 
   const packsLeft = packs(left);
   const packsRight = packs(right);
