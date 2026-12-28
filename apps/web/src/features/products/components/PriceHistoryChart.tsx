@@ -17,9 +17,9 @@ export function PriceHistoryChart({ productId }: { productId: string }) {
   const { points, isLoading, error } = usePriceHistory(productId, period);
 
   return (
-    <section className="min-w-0 rounded-[14px] bg-panel p-4 sm:p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5">
-        <h2 className="font-display text-[26px] font-semibold">Середня ціна, грн</h2>
+    <section className="min-w-0 rounded-xl bg-panel p-4 sm:p-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-xl font-semibold">Середня ціна, грн</h2>
         <div role="group" aria-label="Період" className="flex gap-1">
           {PERIODS.map(({ value, label }) => (
             <button
@@ -27,7 +27,7 @@ export function PriceHistoryChart({ productId }: { productId: string }) {
               type="button"
               aria-pressed={period === value}
               onClick={() => setPeriod(value)}
-              className="min-h-11 rounded-full px-4 hover:bg-line aria-pressed:bg-ink aria-pressed:text-board"
+              className="min-h-11 rounded-lg px-4 text-muted hover:text-ink aria-pressed:bg-line aria-pressed:text-ink"
             >
               {label}
             </button>
