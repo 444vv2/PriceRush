@@ -39,10 +39,11 @@ function StoreDiscounts() {
     if (!filtersOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFiltersOpen(false);
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
+    // Only below lg: turning a tablet may make the panel a column of the page.
+    document.body.classList.add("max-lg:overflow-hidden");
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.classList.remove("max-lg:overflow-hidden");
     };
   }, [filtersOpen]);
 
