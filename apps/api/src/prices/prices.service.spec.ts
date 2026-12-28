@@ -33,6 +33,15 @@ describe('PricesService store discounts cache', () => {
     expect(items).toEqual([{ id: 'cached', collectedAt: new Date('2026-12-28T00:00:00Z') }]);
   });
 
+  it('does not keep a page past midnight in Kyiv, when promos end', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-27T21:55:00Z') });
+    const { redis, service } = setup();
+    redis.get.mockResolvedValue(null);
+    await service.findDiscountsByStore('s');
+    jest.useRealTimers();
+    expect(redis.set).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'EX', 5 * 60);
+  });
+
   it('keeps a page of another size out of the cache', async () => {
     const { redis, service } = setup();
     const { items } = await service.findDiscountsByStore('s', 1, 100);

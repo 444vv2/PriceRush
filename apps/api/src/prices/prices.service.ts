@@ -22,7 +22,7 @@ import {
   StoreDiscountSort,
   StoreDiscountsFilter,
 } from './models/store-discounts-filter.input';
-import { isCurrentOffer, UNDATED_OFFER_DAYS } from './is-current-offer';
+import { isCurrentOffer, secondsToKyivMidnight, UNDATED_OFFER_DAYS } from './is-current-offer';
 import { productSelect, searchWords } from '../products/products.service';
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -109,7 +109,7 @@ export class PricesService {
     );
   }
 
-  /** Dates come back from the cache as strings. */
+  /** Dates come back from the cache as strings. Nothing outlives the day: promos end with it. */
   private async cached<T>(
     key: string,
     seconds: number,
@@ -121,9 +121,10 @@ export class PricesService {
     } catch (err) {
       this.logger.warn(`Redis get cache error: ${err}`);
     }
+    const ttl = Math.min(seconds, secondsToKyivMidnight());
     const value = await load();
     try {
-      await this.redis.set(key, JSON.stringify(value), 'EX', seconds);
+      await this.redis.set(key, JSON.stringify(value), 'EX', ttl);
     } catch (err) {
       this.logger.warn(`Redis set cache error: ${err}`);
     }
