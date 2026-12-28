@@ -16,16 +16,14 @@ export default function AccountPage() {
   );
 
   if (isLoading) return <Notice>Завантаження…</Notice>;
-  if (error) return <Notice isError>{error}</Notice>;
-  if (!user) {
-    return null;
-  }
+  if (!user) return error && <Notice isError>{error}</Notice>;
 
   const avatarUrl = uploadedAvatarUrl ?? user.avatarUrl;
 
   return (
     <div className="space-y-8">
       <PageTitle>Акаунт</PageTitle>
+      {error && <Notice isError>{error}</Notice>}
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-16">
         <div className="space-y-6">

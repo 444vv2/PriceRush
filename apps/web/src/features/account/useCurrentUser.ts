@@ -25,7 +25,7 @@ export function useCurrentUser(): UseCurrentUserResult {
     } catch (err) {
       // The session is over: apiGet is already opening the login page.
       if (err instanceof ApiError && err.status === 401) return;
-      setError("Не вдалося завантажити профіль. Спробуйте пізніше.");
+      setError("Не вдалося оновити профіль. Спробуйте пізніше.");
     } finally {
       setIsLoading(false);
     }
