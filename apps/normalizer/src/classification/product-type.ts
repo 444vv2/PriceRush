@@ -7,6 +7,12 @@ import { fixHomoglyphs } from '../matching/title-compat';
  * they come from the retailer's own catalogue.
  */
 const CATEGORY_WORDS: [ProductType, string[]][] = [
+  // First words of slugs whose other words mislead: "burger-and-hot-dog-buns",
+  // "adult-diapers", "whitener-for-clothes", "seasoning-for-chicken".
+  ['bakery', ['burger']],
+  ['personal_care', ['adult']],
+  ['household', ['whitener']],
+  ['grocery', ['seasoning']],
   ['baby', ['baby', 'diapers', 'kids', 'children']],
   ['pets', ['pet', 'pets', 'cats', 'dogs', 'cat', 'dog', 'animals']],
   ['alcohol', ['wine', 'beer', 'whiskey', 'whisky', 'vodka', 'cognac', 'brandy', 'liqueur', 'liqueurs', 'rum', 'gin', 'tequila', 'champagne', 'sparkling', 'vermouth', 'cider', 'alcohol', 'bourbon', 'tinctures']],
@@ -84,7 +90,7 @@ export const ZAKAZ_SLUG = /-(novus|metro|auchan)$/;
 
 function byCategory(category: string | null | undefined): ProductType | null {
   if (!category || !ZAKAZ_SLUG.test(category)) return null;
-  const tokens = category.toLowerCase().split(/[-_]/);
+  const tokens = category.toLowerCase().replace('chicken-eggs', 'eggs').split(/[-_]/);
   for (const token of tokens) {
     for (const [type, keys] of CATEGORY_WORDS) {
       if (keys.includes(token)) return type;
@@ -114,6 +120,6 @@ export function classifyProduct(
   category?: string | null,
 ): ProductType {
   // "Джин безалкогольний": the qualifier outranks the head word.
-  if (/безалкогольн/i.test(title)) return 'drinks';
+  if (/безалк|б\/а(?!\p{L})/iu.test(title)) return 'drinks';
   return byCategory(category) ?? byTitle(title) ?? 'other';
 }
