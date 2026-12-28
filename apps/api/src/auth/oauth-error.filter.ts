@@ -5,7 +5,8 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { failedSignInUrl } from './oauth-state';
 
 /**
  * For the provider callbacks: the browser itself opens them, so a cancelled or
@@ -20,9 +21,9 @@ export class OAuthErrorFilter implements ExceptionFilter {
     if (!(error instanceof UnauthorizedException)) {
       this.logger.error('OAuth sign-in failed:', error);
     }
-    host
-      .switchToHttp()
+    const http = host.switchToHttp();
+    http
       .getResponse<Response>()
-      .redirect(`${process.env.FRONTEND_URL}/login?error=sign_in_failed`);
+      .redirect(failedSignInUrl(http.getRequest<Request>(), 'sign_in_failed'));
   }
 }

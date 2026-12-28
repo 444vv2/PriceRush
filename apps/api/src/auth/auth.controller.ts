@@ -20,7 +20,7 @@ import { unlink } from 'fs/promises';
 import type { Request, Response } from 'express';
 import { AuthService, OAUTH_EMAIL_TAKEN } from './auth.service';
 import { OAuthErrorFilter } from './oauth-error.filter';
-import { finishOAuthState } from './oauth-state';
+import { failedSignInUrl, finishOAuthState } from './oauth-state';
 import { avatarExtension, isImageFile } from './avatar-file';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GoogleAuthGuard } from './google-auth.guard';
@@ -168,16 +168,10 @@ export class AuthController {
     return { accessToken };
   }
 
-  private redirectToLogin(res: Response, error: string) {
-    const loginUrl = new URL(`${process.env.FRONTEND_URL}/login`);
-    loginUrl.searchParams.set('error', error);
-    res.redirect(loginUrl.toString());
-  }
-
   private async handleOAuthCallback(req: Request, res: Response) {
     const returnTo = finishOAuthState(req, res);
     if (returnTo === null) {
-      return this.redirectToLogin(res, OAUTH_STATE_MISMATCH);
+      return res.redirect(failedSignInUrl(req, OAUTH_STATE_MISMATCH));
     }
 
     const profile = req.user as OAuthProfile;
@@ -186,7 +180,7 @@ export class AuthController {
       user = await this.authService.validateOAuthLogin(profile);
     } catch (err) {
       if (err instanceof ConflictException) {
-        return this.redirectToLogin(res, OAUTH_EMAIL_TAKEN);
+        return res.redirect(failedSignInUrl(req, OAUTH_EMAIL_TAKEN));
       }
       throw err;
     }

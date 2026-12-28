@@ -52,7 +52,7 @@ describe('AuthController', () => {
       const { validateOAuthLogin, res, url } = await callback({ state: startSignIn().state }, cookies);
       expect(validateOAuthLogin).not.toHaveBeenCalled();
       expect(res.cookie).not.toHaveBeenCalled();
-      expect(url).toBe('http://web.test/login?error=sign_in_expired');
+      expect(url).toBe('http://web.test/login?error=sign_in_expired&returnTo=%2Fdashboard');
     });
 
     it('refuses a callback without a state', async () => {

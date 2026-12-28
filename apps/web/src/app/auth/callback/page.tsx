@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { refreshAccessToken } from "@/lib/api-client";
-import { safeReturnPath } from "@/lib/return-path";
+import { safeReturnPath, withReturnTo } from "@/lib/return-path";
 
 function CallbackHandler() {
   const router = useRouter();
@@ -18,7 +18,7 @@ function CallbackHandler() {
 
     // The API set the refresh cookie during OAuth; trade it for an access token.
     refreshAccessToken()
-      .then((token) => router.replace(token ? returnTo : "/login"))
+      .then((token) => router.replace(token ? returnTo : withReturnTo("/login", returnTo)))
       // The page there offers to try again.
       .catch(() => router.replace(returnTo));
   }, [searchParams, router]);
