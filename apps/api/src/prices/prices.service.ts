@@ -36,6 +36,10 @@ const promoPrice = sql`coalesce(${prices.bulkPrice}, ${prices.price})`;
 // discount_percent is not stored for older rows, so rank by the actual prices.
 const discount = sql`(1 - ${promoPrice} / nullif(coalesce(${prices.oldPrice}, ${prices.price}), 0))`;
 
+// One collection may save two prices of a product at the same time. The id settles
+// which is current, the same way in the normalizer (NEWEST_FIRST).
+const newestFirst = [desc(prices.collectedAt), desc(prices.id)];
+
 const todayInKyiv = sql`(now() at time zone 'Europe/Kyiv')::date`;
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -66,7 +70,7 @@ export class PricesService {
       .selectDistinctOn([prices.storeId], { id: prices.id })
       .from(prices)
       .where(eq(prices.productId, productId))
-      .orderBy(prices.storeId, desc(prices.collectedAt));
+      .orderBy(prices.storeId, ...newestFirst);
 
     const rows = await this.db
       .select({ price: prices, store: stores, product: productSelect })
@@ -93,7 +97,7 @@ export class PricesService {
       .selectDistinctOn([prices.storeId, prices.productId], { id: prices.id })
       .from(prices)
       .where(storeId ? eq(prices.storeId, storeId) : undefined)
-      .orderBy(prices.storeId, prices.productId, desc(prices.collectedAt));
+      .orderBy(prices.storeId, prices.productId, ...newestFirst);
   }
 
   /** Promos that are still on, in one store or in all: isCurrentOffer() in SQL. */

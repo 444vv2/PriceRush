@@ -1,9 +1,9 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { prices, stores } from '@pricerush/shared-types';
 import type { PriceChangeType, RawPriceMessage } from '@pricerush/shared-types';
 import { db } from './db';
 import { upsertProduct } from './matching/product-matcher';
-import { detectPriceDiff } from './pricing/price-diff-detector';
+import { detectPriceDiff, NEWEST_FIRST } from './pricing/price-diff-detector';
 import { discountPercent } from './pricing/discount-percent';
 import { publishPriceEvent } from './kafka/producer';
 import { publishPriceUpdate } from './redis/publisher';
@@ -67,7 +67,7 @@ async function refreshOffer(
     .select()
     .from(prices)
     .where(and(eq(prices.productId, productId), eq(prices.storeId, storeId)))
-    .orderBy(desc(prices.collectedAt))
+    .orderBy(...NEWEST_FIRST)
     .limit(1);
 
   const offer = offerFields(msg);

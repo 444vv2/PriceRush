@@ -30,6 +30,7 @@ jest.mock('./matching/product-matcher', () => ({
 }));
 jest.mock('./pricing/price-diff-detector', () => ({
   detectPriceDiff: jest.fn().mockResolvedValue(null),
+  NEWEST_FIRST: [],
 }));
 jest.mock('./kafka/producer', () => ({ publishPriceEvent: jest.fn() }));
 jest.mock('./redis/publisher', () => ({ publishPriceUpdate: jest.fn() }));
