@@ -25,6 +25,12 @@ describe('ProductsService.search', () => {
     expect(params()).toContain('%100\\%\\_%');
   });
 
+  it('matches any apostrophe', async () => {
+    const { service, params } = setup();
+    await service.search('мʼясо');
+    expect(params()).toContain('%м_ясо%');
+  });
+
   it('skips a lone punctuation mark', async () => {
     const { service, params } = setup();
     await service.search('сік - апельсин');

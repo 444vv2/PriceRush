@@ -23,7 +23,7 @@ import {
   StoreDiscountsFilter,
 } from './models/store-discounts-filter.input';
 import { isCurrentOffer, secondsToKyivMidnight, UNDATED_OFFER_DAYS } from './is-current-offer';
-import { productSelect, searchWords } from '../products/products.service';
+import { likePattern, productSelect, searchWords } from '../products/products.service';
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
@@ -41,10 +41,6 @@ const discount = sql`(1 - ${promoPrice} / nullif(coalesce(${prices.oldPrice}, ${
 const newestFirst = [desc(prices.collectedAt), desc(prices.id)];
 
 const todayInKyiv = sql`(now() at time zone 'Europe/Kyiv')::date`;
-
-/** % and _ match themselves; any apostrophe matches any other ("м'ясо", "м’ясо"). */
-const likePattern = (text: string) =>
-  text.replace(/[\\%_]/g, (c) => `\\${c}`).replace(/['’‘ʼ`´]/g, '_');
 
 const isDefaultFilter = (f: StoreDiscountsFilter) =>
   !f.search?.trim() &&

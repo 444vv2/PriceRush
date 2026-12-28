@@ -27,8 +27,9 @@ const NON_FOOD_TYPES: ProductType[] = [
   'home_holiday',
 ];
 
-/** Makes % and _ typed by the user match themselves in LIKE. */
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, '\\$&');
+/** % and _ match themselves; any apostrophe matches any other ("м'ясо", "м’ясо"). */
+export const likePattern = (text: string) =>
+  text.replace(/[\\%_]/g, '\\$&').replace(/['’‘ʼ`´]/g, '_');
 
 /** Words of a query. A lone "-" or "&" is not one: hardly any name would contain it. */
 export const searchWords = (query: string) =>
@@ -65,13 +66,13 @@ export class ProductsService {
       .where(
         and(
           ...words.map((word) =>
-            or(ilike(name, `%${escapeLike(word)}%`), sql`${word} <% ${name}`),
+            or(ilike(name, `%${likePattern(word)}%`), sql`${word} <% ${name}`),
           ),
         ),
       )
       .orderBy(
         desc(sql.join(wordScores, sql` + `)),
-        desc(ilike(name, `${escapeLike(words.join(' '))}%`)),
+        desc(ilike(name, `${likePattern(words.join(' '))}%`)),
         // "Олія" is cooking oil before it is hair oil.
         inArray(products.type, NON_FOOD_TYPES),
         sql`length(${name})`,
